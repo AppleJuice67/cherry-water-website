@@ -6,7 +6,9 @@ function Nav() {
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-white shadow-md">
       <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between">
-        <img src={logo} alt="Cherry Water Refilling Station" className="h-14 w-auto object-contain" />
+        <img src={logo} alt="Cherry Water Refilling Station"
+          className="h-14 w-auto object-contain"
+          style={{ mixBlendMode: 'multiply' }} />
         {/* Desktop links */}
         <ul className="hidden md:flex gap-8 text-sm font-semibold" style={{ fontFamily: 'Poppins, sans-serif' }}>
           <li><a href="#home" className="text-[#003566] hover:text-[#0096C7] transition-colors">Home</a></li>
@@ -83,10 +85,17 @@ function Hero() {
 
         {/* Logo / visual */}
         <div className="flex justify-center md:justify-end">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-full bg-white/10 blur-3xl scale-110" />
-            <img src={logo} alt="Cherry Water Logo"
-              className="relative w-72 md:w-96 drop-shadow-2xl animate-[pulse_4s_ease-in-out_infinite]" />
+          <div className="relative flex items-center justify-center">
+            {/* Outer glow ring */}
+            <div className="absolute w-80 h-80 md:w-[26rem] md:h-[26rem] rounded-full"
+              style={{ background: 'radial-gradient(circle, rgba(144,224,239,0.25) 0%, transparent 70%)' }} />
+            {/* White circular badge */}
+            <div className="relative w-64 h-64 md:w-80 md:h-80 rounded-full bg-white shadow-2xl flex items-center justify-center"
+              style={{ boxShadow: '0 0 60px rgba(144,224,239,0.4), 0 20px 60px rgba(0,0,0,0.2)' }}>
+              <img src={logo} alt="Cherry Water Logo"
+                className="w-52 md:w-68 object-contain animate-[pulse_4s_ease-in-out_infinite]"
+                style={{ mixBlendMode: 'multiply' }} />
+            </div>
           </div>
         </div>
       </div>
@@ -136,7 +145,9 @@ function TrustedPartner() {
             <div className="absolute inset-0 rounded-full border-4 border-[#0096C7]/20" />
             <div className="absolute inset-8 rounded-full border-4 border-[#0096C7]/30" />
             <div className="absolute inset-16 rounded-full bg-[#0096C7]/10 flex items-center justify-center">
-              <img src={logo} alt="Cherry Water" className="w-40 md:w-52 object-contain" />
+              <img src={logo} alt="Cherry Water"
+                className="w-40 md:w-52 object-contain"
+                style={{ mixBlendMode: 'multiply' }} />
             </div>
           </div>
         </div>
@@ -350,7 +361,11 @@ function Footer() {
     <footer style={{ background: '#003566' }} className="text-white">
       <div className="max-w-6xl mx-auto px-6 py-12 grid md:grid-cols-3 gap-8">
         <div>
-          <img src={logo} alt="Cherry Water" className="h-16 object-contain mb-4" />
+          <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center mb-4 shadow-lg">
+            <img src={logo} alt="Cherry Water"
+              className="w-16 h-16 object-contain"
+              style={{ mixBlendMode: 'multiply' }} />
+          </div>
           <p className="text-blue-200 text-sm leading-relaxed">
             Clean, safe, and affordable water for your family and community — every single day.
           </p>
