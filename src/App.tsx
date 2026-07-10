@@ -295,9 +295,9 @@ function Contact() {
           </p>
           <div className="space-y-5">
             {[
-              { icon: '📍', label: 'Address', val: '123 Purified St., Barangay Centro, Your City' },
-              { icon: '📞', label: 'Phone', val: '+63 917 000 0000' },
-              { icon: '⏰', label: 'Hours', val: 'Mon–Sun: 7:00 AM – 7:00 PM' },
+              { icon: '📍', label: 'Address', val: '733 Martan St, Quezon City, Metro Manila' },
+              { icon: '📞', label: 'Phone', val: '+63 967 038 4720' },
+              { icon: '⏰', label: 'Hours', val: 'Mon–Sun: 7:00 AM – 5:30 PM' },
             ].map(item => (
               <div key={item.label} className="flex items-start gap-4">
                 <div className="w-10 h-10 rounded-full bg-[#E8F4FD] flex items-center justify-center text-xl shrink-0">
