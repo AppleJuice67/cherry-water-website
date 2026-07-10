@@ -280,7 +280,7 @@ function SafetySection() {
 }
 
 // Replace YOUR_PAGE_USERNAME with your Facebook Page username or ID
-const FB_MESSENGER_URL = 'm.me/1211317228727738'
+const FB_MESSENGER_URL = 'https://m.me/1211317228727738'
 
 function Contact() {
   return (
