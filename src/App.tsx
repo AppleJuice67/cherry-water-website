@@ -23,7 +23,7 @@ function Nav() {
       </div>
       {open && (
         <div className="md:hidden bg-white border-t border-gray-100 px-6 pb-4">
-          {['home','about','services','contact'].map(s => (
+          {['home', 'about', 'services', 'contact'].map(s => (
             <a key={s} href={`#${s}`} onClick={() => setOpen(false)}
               className="block py-3 text-[#003566] font-semibold capitalize border-b border-gray-100 last:border-0 hover:text-[#0096C7]">
               {s}
@@ -280,7 +280,7 @@ function SafetySection() {
 }
 
 // Replace YOUR_PAGE_USERNAME with your Facebook Page username or ID
-const FB_MESSENGER_URL = 'https://m.me/YOUR_PAGE_USERNAME'
+const FB_MESSENGER_URL = 'https://www.facebook.com/profile.php?id=61591252637312'
 
 function Contact() {
   return (
@@ -358,7 +358,7 @@ function Footer() {
         <div>
           <h4 className="font-bold text-lg mb-4">Quick Links</h4>
           <ul className="space-y-2 text-blue-200 text-sm">
-            {[['Home','#home'],['About','#about'],['Services','#services'],['Contact','#contact']].map(([label,href]) => (
+            {[['Home', '#home'], ['About', '#about'], ['Services', '#services'], ['Contact', '#contact']].map(([label, href]) => (
               <li key={label}><a href={href} className="hover:text-white transition-colors">{label}</a></li>
             ))}
           </ul>
@@ -366,7 +366,7 @@ function Footer() {
         <div>
           <h4 className="font-bold text-lg mb-4">Our Products</h4>
           <ul className="space-y-2 text-blue-200 text-sm">
-            {['Purified Water','Mineral Water','5-Gallon Container','Home Delivery'].map(p => (
+            {['Purified Water', 'Mineral Water', '5-Gallon Container', 'Home Delivery'].map(p => (
               <li key={p} className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#0096C7] inline-block" />
                 {p}
