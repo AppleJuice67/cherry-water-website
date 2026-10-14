@@ -1,0 +1,402 @@
+import { useMemo, useState } from "react";
+import {
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from "@mui/material";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
+import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
+import { expenseDemoToday } from "../data/expenseData";
+import type { ExpenseCategory, ExpenseRecord } from "../types";
+
+type ExpenseForm = {
+  categoryId: string;
+  date: string;
+  amount: string;
+  note: string;
+};
+
+const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+const emptyExpenseForm: ExpenseForm = { categoryId: "", date: expenseDemoToday, amount: "", note: "" };
+const utilityCategories = [
+  { id: "water-bill", label: "Water bill", color: "#2563eb" },
+  { id: "electricity-bill", label: "Electricity bill", color: "#f59e0b" },
+] as const;
+
+function getRecentMonths(referenceDate: string) {
+  const reference = new Date(`${referenceDate}T00:00:00Z`);
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth() - (5 - index), 1));
+    return {
+      key: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`,
+      label: new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(date),
+    };
+  });
+}
+
+function formatDate(date: string) {
+  return new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+export default function Expenses({
+  categories,
+  records,
+  onAddCategory,
+  onAddExpense,
+}: {
+  categories: ExpenseCategory[];
+  records: ExpenseRecord[];
+  onAddCategory: (name: string) => void;
+  onAddExpense: (expense: Omit<ExpenseRecord, "id">) => void;
+}) {
+  const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [form, setForm] = useState<ExpenseForm>(emptyExpenseForm);
+  const [categoryName, setCategoryName] = useState("");
+  const [error, setError] = useState("");
+
+  const categoryNames = useMemo(
+    () => new Map(categories.map((category) => [category.id, category.name])),
+    [categories],
+  );
+  const todayRecords = records.filter((record) => record.date === expenseDemoToday);
+  const todayTotal = todayRecords.reduce((total, record) => total + record.amount, 0);
+  const totalExpenses = records.reduce((total, record) => total + record.amount, 0);
+  const recentMonths = getRecentMonths(expenseDemoToday);
+  const monthlyUtilityTotals = recentMonths.map((month) => ({
+    ...month,
+    totals: utilityCategories.map((category) => ({
+      ...category,
+      amount: records
+        .filter((record) => record.categoryId === category.id && record.date.slice(0, 7) === month.key)
+        .reduce((total, record) => total + record.amount, 0),
+    })),
+  }));
+  const maxUtilityTotal = Math.max(
+    ...monthlyUtilityTotals.flatMap((month) => month.totals.map((category) => category.amount)),
+  );
+  const hasUtilityRecords = maxUtilityTotal > 0;
+
+  function openExpenseDialog() {
+    setForm({ ...emptyExpenseForm, categoryId: categories[0]?.id ?? "" });
+    setError("");
+    setExpenseDialogOpen(true);
+  }
+
+  function submitExpense(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amount = Number(form.amount);
+    if (!form.categoryId || !form.date || form.amount === "" || !Number.isFinite(amount) || amount <= 0) {
+      setError("Choose a category, date, and amount greater than zero.");
+      return;
+    }
+    onAddExpense({
+      categoryId: form.categoryId,
+      date: form.date,
+      amount,
+      note: form.note.trim(),
+    });
+    setForm(emptyExpenseForm);
+    setError("");
+    setExpenseDialogOpen(false);
+  }
+
+  function submitCategory(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = categoryName.trim();
+    if (!name) {
+      setError("Enter a category name.");
+      return;
+    }
+    if (categories.some((category) => category.name.toLowerCase() === name.toLowerCase())) {
+      setError("That category already exists.");
+      return;
+    }
+    onAddCategory(name);
+    setCategoryName("");
+    setError("");
+    setCategoryDialogOpen(false);
+  }
+
+  return (
+    <main className="page-content">
+      <div className="page-heading">
+        <div>
+          <h1 className="f-regular">Expenses</h1>
+          <p className="f-regular">Record daily purchases and keep expense categories organized.</p>
+        </div>
+        <div className="page-actions">
+          <Button
+            variant="outlined"
+            startIcon={<CategoryOutlined />}
+            onClick={() => { setCategoryName(""); setError(""); setCategoryDialogOpen(true); }}
+          >
+            Add category
+          </Button>
+          <Button variant="contained" startIcon={<AddOutlined />} onClick={openExpenseDialog}>
+            Add expense
+          </Button>
+        </div>
+      </div>
+
+      <section className="metric-grid expense-summary">
+        <article className="metric-card">
+          <div><span className="f-medium">Today's expenses</span><PaymentsOutlined sx={{ fontSize: 18 }} /></div>
+          <strong className="f-semibold">{currency.format(todayTotal)}</strong>
+          <small className="f-regular">Across {todayRecords.length} expense records</small>
+        </article>
+        <article className="metric-card">
+          <div><span className="f-medium">All recorded expenses</span></div>
+          <strong className="f-semibold">{currency.format(totalExpenses)}</strong>
+          <small className="f-regular">{records.length} total records</small>
+        </article>
+        <article className="metric-card">
+          <div><span className="f-medium">Expense categories</span></div>
+          <strong className="f-semibold">{categories.length}</strong>
+          <small className="f-regular">Add a category for other purchases</small>
+        </article>
+      </section>
+
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderColor: "#e5eaf1", borderRadius: 3 }}>
+        <Box sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "flex-start", sm: "center" },
+          justifyContent: "space-between",
+          gap: 1.5,
+          mb: 3,
+        }}>
+          <div>
+            <Typography component="h2" sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+              Monthly utility bill comparison
+            </Typography>
+            <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
+              Compare recorded water and electricity bills over the last six months.
+            </Typography>
+          </div>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
+            {utilityCategories.map((category) => (
+              <Box key={category.id} sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                <Box aria-hidden="true" sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: category.color }} />
+                <Typography sx={{ color: "text.secondary", fontSize: 12 }}>{category.label}</Typography>
+              </Box>
+            ))}
+          </Box>
+        </Box>
+        {hasUtilityRecords ? (
+          <Box sx={{ overflowX: "auto" }}>
+            <Box
+              role="img"
+              aria-label="Monthly comparison of water and electricity bill expenses"
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(6, minmax(84px, 1fr))",
+                gap: { xs: 1, sm: 2 },
+                minWidth: 560,
+              }}
+            >
+              {monthlyUtilityTotals.map((month) => (
+                <Box key={month.key} sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
+                  <Box sx={{
+                    display: "flex",
+                    width: "100%",
+                    height: 164,
+                    alignItems: "flex-end",
+                    justifyContent: "center",
+                    gap: 1,
+                    borderBottom: "1px solid #e5eaf1",
+                    backgroundImage: "linear-gradient(to bottom, transparent calc(100% - 1px), #e5eaf1 calc(100% - 1px))",
+                  }}>
+                    {month.totals.map((category) => {
+                      const height = maxUtilityTotal ? (category.amount / maxUtilityTotal) * 136 : 0;
+                      return (
+                        <Box
+                          key={category.id}
+                          title={`${category.label}: ${currency.format(category.amount)}`}
+                          aria-label={`${month.label} ${category.label}: ${currency.format(category.amount)}`}
+                          sx={{
+                            width: { xs: 20, sm: 28 },
+                            height: height ? `${Math.max(height, 3)}px` : "0px",
+                            minHeight: height ? 3 : 0,
+                            borderRadius: "4px 4px 0 0",
+                            bgcolor: category.color,
+                            transition: "height 180ms ease",
+                          }}
+                        />
+                      );
+                    })}
+                  </Box>
+                  <Typography sx={{ color: "text.primary", fontSize: 12, fontWeight: 600 }}>
+                    {month.label}
+                  </Typography>
+                  <Box sx={{ width: "100%", textAlign: "center" }}>
+                    {month.totals.map((category) => (
+                      <Typography key={category.id} sx={{ color: "text.secondary", fontSize: 10, lineHeight: 1.6 }}>
+                        {currency.format(category.amount)}
+                      </Typography>
+                    ))}
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        ) : (
+          <Typography sx={{ py: 4, color: "text.secondary", fontSize: 13, textAlign: "center" }}>
+            No water or electricity bills recorded yet. Add bills to see their monthly comparison.
+          </Typography>
+        )}
+      </Paper>
+
+      <Paper variant="outlined" sx={{ overflow: "hidden", borderColor: "#e5eaf1", borderRadius: 3 }}>
+        <div className="table-title">
+          <div>
+            <Typography component="h2" sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+              Expense records
+            </Typography>
+            <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
+              {records.length} {records.length === 1 ? "record" : "records"}
+            </Typography>
+          </div>
+        </div>
+        <TableContainer sx={{ maxHeight: 560 }}>
+          <Table stickyHeader aria-label="Expense records">
+            <TableHead>
+              <TableRow>
+                {["Date", "Category", "Note", "Amount"].map((heading) => (
+                  <TableCell
+                    key={heading}
+                    align={heading === "Amount" ? "right" : "left"}
+                    sx={{ backgroundColor: "#f8fafc", color: "text.secondary", fontSize: 12, fontWeight: 500 }}
+                  >
+                    {heading}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {records.map((record) => (
+                <TableRow key={record.id} hover>
+                  <TableCell sx={{ color: "text.primary", fontSize: 13, whiteSpace: "nowrap" }}>
+                    {formatDate(record.date)}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
+                    {categoryNames.get(record.categoryId) ?? "Uncategorized"}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{record.note || "—"}</TableCell>
+                  <TableCell align="right" sx={{ color: "text.primary", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>
+                    {currency.format(record.amount)}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {records.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} align="center" sx={{ py: 6, color: "text.secondary" }}>
+                    No expenses recorded yet. Add an expense to get started.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Paper>
+
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderColor: "#e5eaf1", borderRadius: 3 }}>
+        <Typography component="h2" sx={{ mb: 1.5, color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+          Categories
+        </Typography>
+        <div className="expense-category-list">
+          {categories.map((category) => <Chip key={category.id} label={category.name} variant="outlined" />)}
+        </div>
+      </Paper>
+
+      <Dialog open={expenseDialogOpen} onClose={() => setExpenseDialogOpen(false)} fullWidth maxWidth="xs">
+        <form onSubmit={submitExpense}>
+          <DialogTitle>Add expense</DialogTitle>
+          <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "8px !important" }}>
+            <TextField
+              select
+              required
+              label="Category"
+              value={form.categoryId}
+              onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
+            >
+              {categories.map((category) => (
+                <MenuItem key={category.id} value={category.id}>{category.name}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              required
+              type="date"
+              label="Date"
+              value={form.date}
+              onChange={(event) => setForm({ ...form, date: event.target.value })}
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+            <TextField
+              required
+              type="number"
+              label="Amount"
+              value={form.amount}
+              onChange={(event) => setForm({ ...form, amount: event.target.value })}
+              slotProps={{ htmlInput: { min: 0.01, step: 0.01 } }}
+              helperText="Enter the amount in Philippine pesos."
+            />
+            <TextField
+              label="Note (optional)"
+              value={form.note}
+              onChange={(event) => setForm({ ...form, note: event.target.value })}
+              placeholder="e.g. 1 liter for cleaning"
+            />
+            {error && <Typography color="error" role="alert" sx={{ fontSize: 13 }}>{error}</Typography>}
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button onClick={() => setExpenseDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="contained">Save expense</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      <Dialog open={categoryDialogOpen} onClose={() => setCategoryDialogOpen(false)} fullWidth maxWidth="xs">
+        <form onSubmit={submitCategory}>
+          <DialogTitle>Add expense category</DialogTitle>
+          <DialogContent sx={{ pt: "8px !important" }}>
+            <TextField
+              autoFocus
+              fullWidth
+              required
+              label="Category name"
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              helperText={`Existing categories: ${categories.map((category) => category.name).join(", ") || "none"}`}
+            />
+            {error && <Typography color="error" role="alert" sx={{ mt: 1, fontSize: 13 }}>{error}</Typography>}
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button onClick={() => setCategoryDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="contained">Add category</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+    </main>
+  );
+}
