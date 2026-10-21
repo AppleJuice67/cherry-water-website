@@ -8,15 +8,20 @@ import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import RemoveOutlined from "@mui/icons-material/RemoveOutlined";
 import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
-import { initialItems, products } from "../data/orderData";
-import { demoToday } from "../data/salesHistoryData";
-import type { OrderItem, SalesRecord } from "../types";
+import { products } from "../data/orderData";
+import type { OrderItem } from "../types";
 
-export default function NewOrder({ onCompleteOrder }: { onCompleteOrder: (record: Omit<SalesRecord, "id">) => void }) {
-  const [items, setItems] = useState<OrderItem[]>(initialItems);
+export default function NewOrder({
+  onCompleteOrder,
+}: {
+  onCompleteOrder: (items: OrderItem[], customer: string) => Promise<void>;
+}) {
+  const [items, setItems] = useState<OrderItem[]>([]);
   const [search, setSearch] = useState("");
   const [cash, setCash] = useState(500);
   const [customer, setCustomer] = useState("Walk-in customer");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
   const itemCount = items.reduce((total, item) => total + item.quantity, 0);
   const filteredProducts = useMemo(
@@ -41,6 +46,20 @@ export default function NewOrder({ onCompleteOrder }: { onCompleteOrder: (record
     });
   }
 
+  // Save the order before navigating away, and keep it visible if the API rejects it.
+  async function handleCompleteOrder() {
+    setIsSubmitting(true);
+    setSubmitError("");
+
+    try {
+      await onCompleteOrder(items, customer.trim() || "Walk-in customer");
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Could not save this order.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <main className="page-content order-page">
       <div className="page-heading">
@@ -52,7 +71,7 @@ export default function NewOrder({ onCompleteOrder }: { onCompleteOrder: (record
           variant="outlined"
           startIcon={<RestartAltOutlined />}
           sx={{ minHeight: 48 }}
-          onClick={() => { setItems(initialItems); setCash(500); setSearch(""); setCustomer("Walk-in customer"); }}
+          onClick={() => { setItems([]); setCash(500); setSearch(""); setCustomer("Walk-in customer"); }}
         >
           Reset order
         </Button>
@@ -121,7 +140,7 @@ export default function NewOrder({ onCompleteOrder }: { onCompleteOrder: (record
           <div className="order-heading">
             <div>
               <h2 className="f-semibold">Current order</h2>
-              <p className="f-regular">#CW-1049 · {items.length} products · {itemCount} items</p>
+              <p className="f-regular">{items.length} products · {itemCount} items</p>
             </div>
             <button className="text-button f-semibold" onClick={() => setItems([])}>Clear all</button>
           </div>
@@ -210,19 +229,12 @@ export default function NewOrder({ onCompleteOrder }: { onCompleteOrder: (record
             </div>
             <button
               className="complete-button f-semibold"
-              disabled={!items.length || cash < subtotal}
-              onClick={() => onCompleteOrder({
-                date: demoToday,
-                time: new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit" }).format(new Date()),
-                customer: customer.trim() || "Walk-in customer",
-                refills: itemCount,
-                paymentMethod: "Cash",
-                amount: subtotal,
-                status: "Paid",
-              })}
+              disabled={!items.length || cash < subtotal || isSubmitting}
+              onClick={handleCompleteOrder}
             >
-              <CheckCircleOutline /> Complete order · ₱{subtotal.toFixed(2)}
+              <CheckCircleOutline /> {isSubmitting ? "Saving order..." : `Complete order · ₱${subtotal.toFixed(2)}`}
             </button>
+            {submitError && <p role="alert" className="receipt-note f-regular">{submitError}</p>}
             <p className="receipt-note f-regular">Record cash payment and generate a receipt.</p>
           </div>
         </aside>

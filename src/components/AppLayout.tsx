@@ -41,7 +41,7 @@ function Sidebar({ page, onNavigate }: { page: Page; onNavigate: (page: Page) =>
             <button
               key={item.label}
               className={`nav-item ${isActive ? "active" : ""}`}
-              onClick={() => item.page && onNavigate(item.page)}
+              onClick={() => "page" in item && onNavigate(item.page)}
               aria-current={isActive ? "page" : undefined}
             >
               <NavIcon sx={{ fontSize: 18, flexShrink: 0 }} />
@@ -70,6 +70,13 @@ function Sidebar({ page, onNavigate }: { page: Page; onNavigate: (page: Page) =>
 }
 
 function Topbar({ page }: { page: Page }) {
+  const currentDate = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date());
+
   return (
     <header className="topbar">
       <div className="breadcrumb">
@@ -78,7 +85,7 @@ function Topbar({ page }: { page: Page }) {
         <strong className="f-medium">{page}</strong>
       </div>
       <div className="session">
-        <span className="f-regular">Wednesday, October 14, 2026</span>
+        <span className="f-regular">{currentDate}</span>
         <i />
         <NotificationsNoneOutlined sx={{ fontSize: 18 }} />
       </div>

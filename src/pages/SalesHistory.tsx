@@ -16,7 +16,6 @@ import {
   Typography,
 } from "@mui/material";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
-import { demoToday, salesHistory as initialSalesHistory } from "../data/salesHistoryData";
 import type { SalesRecord } from "../types";
 
 type DateFilter = "all" | "today" | "week";
@@ -32,12 +31,22 @@ function formatDate(date: string) {
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-export default function SalesHistory({ records = initialSalesHistory }: { records?: SalesRecord[] }) {
+export default function SalesHistory({
+  records,
+  today,
+}: {
+  records: SalesRecord[];
+  today: string;
+}) {
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
 
   const filteredRecords = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
+    const weekStart = new Date(`${today}T00:00:00Z`);
+    weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+    const firstDayOfWeek = weekStart.toISOString().slice(0, 10);
+
     return records.filter((record) => {
       const matchesSearch =
         !normalizedSearch ||
@@ -46,11 +55,11 @@ export default function SalesHistory({ records = initialSalesHistory }: { record
         record.paymentMethod.toLowerCase().includes(normalizedSearch);
       const matchesDate =
         dateFilter === "all" ||
-        (dateFilter === "today" && record.date === demoToday) ||
-        (dateFilter === "week" && record.date >= "2026-10-08" && record.date <= demoToday);
+        (dateFilter === "today" && record.date === today) ||
+        (dateFilter === "week" && record.date >= firstDayOfWeek && record.date <= today);
       return matchesSearch && matchesDate;
     });
-  }, [records, search, dateFilter]);
+  }, [records, search, dateFilter, today]);
 
   const paidRecords = filteredRecords.filter((record) => record.status === "Paid");
   const totalSales = paidRecords.reduce((total, record) => total + record.amount, 0);

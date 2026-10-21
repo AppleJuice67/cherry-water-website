@@ -5,7 +5,6 @@ import ChevronRight from "@mui/icons-material/ChevronRight";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import UpdateOutlined from "@mui/icons-material/UpdateOutlined";
 import { metrics } from "../data/dashboardData";
-import { demoToday } from "../data/salesHistoryData";
 import type { ExpenseRow, InventoryItem, SalesRecord } from "../types";
 
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -20,6 +19,7 @@ export default function Dashboard({
   onViewSalesHistory,
   onViewInventory,
   onViewExpenses,
+  today,
   salesRecords,
   inventoryItems,
   dailyExpenses,
@@ -29,18 +29,19 @@ export default function Dashboard({
   onViewSalesHistory: () => void;
   onViewInventory: () => void;
   onViewExpenses: () => void;
+  today: string;
   salesRecords: SalesRecord[];
   inventoryItems: InventoryItem[];
   dailyExpenses: ExpenseRow[];
   expenseTotal: number;
 }) {
-  const todayRecords = salesRecords.filter((record) => record.date === demoToday);
+  const todayRecords = salesRecords.filter((record) => record.date === today);
   const paidTodayRecords = todayRecords.filter((record) => record.status === "Paid");
   const todaySales = paidTodayRecords.reduce((total, record) => total + record.amount, 0);
   const todayUnits = paidTodayRecords.reduce((total, record) => total + record.refills, 0);
   const recentTransactions = todayRecords.slice(0, 5);
   const weeklySales = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(`${demoToday}T00:00:00Z`);
+    const date = new Date(`${today}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() - (6 - index));
     const key = date.toISOString().slice(0, 10);
     return {
@@ -119,7 +120,7 @@ export default function Dashboard({
               </div>
               <span className="date-range f-regular">
                 {weeklySales[0].day} – {weeklySales[6].day},{" "}
-                {new Date(`${demoToday}T00:00:00Z`).getUTCFullYear()}
+                {new Date(`${today}T00:00:00Z`).getUTCFullYear()}
                 <CalendarTodayOutlined sx={{ fontSize: 14 }} />
               </span>
             </div>
@@ -187,7 +188,7 @@ export default function Dashboard({
                 </div>
                 <i>
                   <b style={{
-                    width: `${item.minimumStock > 0
+                    width: `${item.minimumStock !== null && item.minimumStock > 0
                       ? Math.min(100, item.quantity / item.minimumStock * 100)
                       : 0}%`,
                   }} />
@@ -218,7 +219,7 @@ export default function Dashboard({
               <strong className="f-semibold">{currency.format(expenseTotal)}</strong>
             </div>
           </article>
-          <p className="update f-regular"><UpdateOutlined sx={{ fontSize: 12 }} /> Last updated today at 4:30 PM</p>
+          <p className="update f-regular"><UpdateOutlined sx={{ fontSize: 12 }} /> Data loaded from the database</p>
         </aside>
       </section>
     </main>

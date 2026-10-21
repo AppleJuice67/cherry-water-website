@@ -8,9 +8,11 @@ export const metrics: {
   label: string;
   icon: SvgIconComponent;
   dark?: boolean;
+  value: string;
+  detail: string;
 }[] = [
-  { label: "Today's Sales", icon: PaymentsOutlined },
-  { label: "Orders", icon: ReceiptLongOutlined },
-  { label: "Expenses", icon: AttachMoneyOutlined },
-  { label: "Sales Minus Expenses", icon: TrendingUpOutlined, dark: true },
+  { label: "Today's Sales", icon: PaymentsOutlined, value: "", detail: "" },
+  { label: "Orders", icon: ReceiptLongOutlined, value: "", detail: "" },
+  { label: "Expenses", icon: AttachMoneyOutlined, value: "", detail: "" },
+  { label: "Sales Minus Expenses", icon: TrendingUpOutlined, dark: true, value: "", detail: "" },
 ];

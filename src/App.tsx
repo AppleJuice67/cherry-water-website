@@ -1,14 +1,16 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import AppLayout from "./components/AppLayout";
 import Dashboard from "./pages/Dashboard";
+import { getDashboardData, type DashboardData } from "./api/dashboard";
+import { createSale, getSalesHistory } from "./api/sales";
 import { initialInventoryCategories, initialInventoryItems } from "./data/inventoryData";
-import { demoToday, salesHistory as initialSalesHistory } from "./data/salesHistoryData";
 import { initialExpenseCategories } from "./data/expenseData";
 import type {
   ExpenseCategory,
   ExpenseRecord,
   InventoryCategory,
   InventoryItem,
+  OrderItem,
   Page,
   SalesRecord,
 } from "./types";
@@ -20,20 +22,62 @@ const SalesHistory = lazy(() => import("./pages/SalesHistory"));
 
 export default function App() {
   const [page, setPage] = useState<Page>("Dashboard");
-  const [salesRecords, setSalesRecords] = useState<SalesRecord[]>(initialSalesHistory);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardError, setDashboardError] = useState("");
+  const [isDashboardLoading, setIsDashboardLoading] = useState(true);
+  const [dashboardLoadAttempt, setDashboardLoadAttempt] = useState(0);
+  const [salesRecords, setSalesRecords] = useState<SalesRecord[]>([]);
+  const [isSalesLoading, setIsSalesLoading] = useState(false);
+  const [salesError, setSalesError] = useState("");
+  const [salesLoadAttempt, setSalesLoadAttempt] = useState(0);
   const [inventoryCategories, setInventoryCategories] = useState<InventoryCategory[]>(initialInventoryCategories);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(initialInventoryItems);
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>(initialExpenseCategories);
   const [expenseRecords, setExpenseRecords] = useState<ExpenseRecord[]>([]);
 
-  function completeOrder(record: Omit<SalesRecord, "id">) {
-    setSalesRecords((currentRecords) => {
-      const latestId = currentRecords.reduce(
-        (highest, current) => Math.max(highest, Number(current.id.replace("CW-", ""))),
-        0,
-      );
-      return [{ ...record, id: `CW-${latestId + 1}`, date: demoToday }, ...currentRecords];
-    });
+  useEffect(() => {
+    if (page !== "Dashboard") return;
+
+    const controller = new AbortController();
+    setIsDashboardLoading(true);
+    setDashboardError("");
+
+    getDashboardData(controller.signal)
+      .then(setDashboardData)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setDashboardError(error instanceof Error ? error.message : "Could not load dashboard data.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsDashboardLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [page, dashboardLoadAttempt]);
+
+  useEffect(() => {
+    if (page !== "Sales History") return;
+
+    const controller = new AbortController();
+    setIsSalesLoading(true);
+    setSalesError("");
+
+    getSalesHistory(controller.signal)
+      .then(setSalesRecords)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setSalesError(error instanceof Error ? error.message : "Could not load sales history.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsSalesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [page, salesLoadAttempt]);
+
+  async function completeOrder(items: OrderItem[], customer: string) {
+    const sale = await createSale({ items, customer, paymentMethod: "Cash" });
+    setSalesRecords((currentRecords) => [sale, ...currentRecords]);
     setPage("Sales History");
   }
 
@@ -71,35 +115,68 @@ export default function App() {
     ]);
   }
 
-  const dashboardExpenses = expenseRecords
-    .filter((expense) => expense.date === demoToday)
-    .reduce<{ name: string; amount: number }[]>((totals, expense) => {
-      const categoryName = expenseCategories.find((category) => category.id === expense.categoryId)?.name ?? "Other";
-      const existing = totals.find((total) => total.name === categoryName);
-      if (existing) existing.amount += expense.amount;
-      else totals.push({ name: categoryName, amount: expense.amount });
-      return totals;
-    }, []);
-  const dashboardExpenseTotal = dashboardExpenses.reduce((total, expense) => total + expense.amount, 0);
+  const localDate = new Date();
+  const currentDate = [
+    localDate.getFullYear(),
+    String(localDate.getMonth() + 1).padStart(2, "0"),
+    String(localDate.getDate()).padStart(2, "0"),
+  ].join("-");
 
   return (
     <AppLayout page={page} onNavigate={setPage}>
       <Suspense fallback={<main className="page-content">Loading page...</main>}>
         {page === "Dashboard" ? (
-          <Dashboard
-            onNewOrder={() => setPage("New Order")}
-            onViewSalesHistory={() => setPage("Sales History")}
-            onViewInventory={() => setPage("Inventory")}
-            onViewExpenses={() => setPage("Expenses")}
-            salesRecords={salesRecords}
-            inventoryItems={inventoryItems}
-            dailyExpenses={dashboardExpenses}
-            expenseTotal={dashboardExpenseTotal}
-          />
+          isDashboardLoading ? (
+            <main className="page-content" role="status">Loading dashboard data...</main>
+          ) : dashboardError ? (
+            <main className="page-content">
+              <p role="alert">{dashboardError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => {
+                  setDashboardError("");
+                  setIsDashboardLoading(true);
+                  setDashboardLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Try again
+              </button>
+            </main>
+          ) : dashboardData ? (
+            <Dashboard
+              onNewOrder={() => setPage("New Order")}
+              onViewSalesHistory={() => setPage("Sales History")}
+              onViewInventory={() => setPage("Inventory")}
+              onViewExpenses={() => setPage("Expenses")}
+              today={dashboardData.today}
+              salesRecords={dashboardData.salesRecords}
+              inventoryItems={dashboardData.inventoryItems}
+              dailyExpenses={dashboardData.dailyExpenses}
+              expenseTotal={dashboardData.expenseTotal}
+            />
+          ) : null
         ) : page === "New Order" ? (
           <NewOrder onCompleteOrder={completeOrder} />
         ) : page === "Sales History" ? (
-          <SalesHistory records={salesRecords} />
+          isSalesLoading ? (
+            <main className="page-content" role="status">Loading sales history...</main>
+          ) : salesError ? (
+            <main className="page-content">
+              <p role="alert">{salesError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => {
+                  setSalesError("");
+                  setIsSalesLoading(true);
+                  setSalesLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Try again
+              </button>
+            </main>
+          ) : (
+            <SalesHistory records={salesRecords} today={dashboardData?.today ?? currentDate} />
+          )
         ) : page === "Inventory" ? (
           <Inventory
             items={inventoryItems}
