@@ -63,6 +63,7 @@ router.post("/sales", (request, response, next) => {
   }
 
   const quantities = new Map();
+  const customItems = [];
   for (const item of requestedItems) {
     if (
       !item
@@ -72,6 +73,15 @@ router.post("/sales", (request, response, next) => {
     ) {
       response.status(400).json({ error: "Each item needs a product ID and a positive whole-number quantity." });
       return;
+    }
+
+    if (item.productId === "custom-sale") {
+      if (typeof item.amount !== "number" || !Number.isFinite(item.amount) || item.amount <= 0) {
+        response.status(400).json({ error: "A custom sale needs an amount greater than zero." });
+        return;
+      }
+      customItems.push({ amount: item.amount, quantity: item.quantity });
+      continue;
     }
 
     const quantity = (quantities.get(item.productId) ?? 0) + item.quantity;
@@ -107,10 +117,23 @@ router.post("/sales", (request, response, next) => {
           quantity,
         };
       });
-      const totalAmount = saleItems.reduce(
-        (total, item) => total + item.unitPrice * item.quantity,
+      if (customItems.length > 0) {
+        const customProduct = findProduct.get("custom-sale");
+        if (!customProduct) throw new RequestValidationError("Custom sales are unavailable.");
+        saleItems.push(...customItems.map(({ amount, quantity }) => ({
+          productId: customProduct.id,
+          productName: customProduct.name,
+          unitPrice: amount / quantity,
+          quantity,
+        })));
+      }
+      const standardTotal = saleItems.reduce(
+        (total, item) => item.productId === "custom-sale"
+          ? total
+          : total + item.unitPrice * item.quantity,
         0,
       );
+      const totalAmount = standardTotal + customItems.reduce((total, item) => total + item.amount, 0);
       if (!Number.isFinite(totalAmount)) {
         throw new RequestValidationError("Order total is too large.");
       }

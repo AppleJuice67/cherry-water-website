@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Box,
   Button,
@@ -21,7 +21,6 @@ import {
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
 import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
-import { expenseDemoToday } from "../data/expenseData";
 import type { ExpenseCategory, ExpenseRecord } from "../types";
 
 type ExpenseForm = {
@@ -32,11 +31,23 @@ type ExpenseForm = {
 };
 
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
-const emptyExpenseForm: ExpenseForm = { categoryId: "", date: expenseDemoToday, amount: "", note: "" };
 const utilityCategories = [
   { id: "water-bill", label: "Water bill", color: "#2563eb" },
   { id: "electricity-bill", label: "Electricity bill", color: "#f59e0b" },
 ] as const;
+
+function getTodayDate() {
+  const today = new Date();
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function createEmptyExpenseForm(): ExpenseForm {
+  return { categoryId: "", date: getTodayDate(), amount: "", note: "" };
+}
 
 function getRecentMonths(referenceDate: string) {
   const reference = new Date(`${referenceDate}T00:00:00Z`);
@@ -63,15 +74,17 @@ export default function Expenses({
   records,
   onAddCategory,
   onAddExpense,
+  isLoading = false,
 }: {
   categories: ExpenseCategory[];
   records: ExpenseRecord[];
-  onAddCategory: (name: string) => void;
-  onAddExpense: (expense: Omit<ExpenseRecord, "id">) => void;
+  onAddCategory: (name: string) => Promise<void>;
+  onAddExpense: (expense: Omit<ExpenseRecord, "id">) => Promise<void>;
+  isLoading?: boolean;
 }) {
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
-  const [form, setForm] = useState<ExpenseForm>(emptyExpenseForm);
+  const [form, setForm] = useState<ExpenseForm>(createEmptyExpenseForm);
   const [categoryName, setCategoryName] = useState("");
   const [error, setError] = useState("");
 
@@ -79,10 +92,11 @@ export default function Expenses({
     () => new Map(categories.map((category) => [category.id, category.name])),
     [categories],
   );
-  const todayRecords = records.filter((record) => record.date === expenseDemoToday);
+  const today = getTodayDate();
+  const todayRecords = records.filter((record) => record.date === today);
   const todayTotal = todayRecords.reduce((total, record) => total + record.amount, 0);
   const totalExpenses = records.reduce((total, record) => total + record.amount, 0);
-  const recentMonths = getRecentMonths(expenseDemoToday);
+  const recentMonths = getRecentMonths(today);
   const monthlyUtilityTotals = recentMonths.map((month) => ({
     ...month,
     totals: utilityCategories.map((category) => ({
@@ -98,30 +112,34 @@ export default function Expenses({
   const hasUtilityRecords = maxUtilityTotal > 0;
 
   function openExpenseDialog() {
-    setForm({ ...emptyExpenseForm, categoryId: categories[0]?.id ?? "" });
+    setForm({ ...createEmptyExpenseForm(), categoryId: categories[0]?.id ?? "" });
     setError("");
     setExpenseDialogOpen(true);
   }
 
-  function submitExpense(event: React.FormEvent<HTMLFormElement>) {
+  async function submitExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(form.amount);
     if (!form.categoryId || !form.date || form.amount === "" || !Number.isFinite(amount) || amount <= 0) {
       setError("Choose a category, date, and amount greater than zero.");
       return;
     }
-    onAddExpense({
-      categoryId: form.categoryId,
-      date: form.date,
-      amount,
-      note: form.note.trim(),
-    });
-    setForm(emptyExpenseForm);
-    setError("");
-    setExpenseDialogOpen(false);
+    try {
+      await onAddExpense({
+        categoryId: form.categoryId,
+        date: form.date,
+        amount,
+        note: form.note.trim(),
+      });
+      setForm(createEmptyExpenseForm());
+      setError("");
+      setExpenseDialogOpen(false);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Could not save expense.");
+    }
   }
 
-  function submitCategory(event: React.FormEvent<HTMLFormElement>) {
+  async function submitCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = categoryName.trim();
     if (!name) {
@@ -132,10 +150,14 @@ export default function Expenses({
       setError("That category already exists.");
       return;
     }
-    onAddCategory(name);
-    setCategoryName("");
-    setError("");
-    setCategoryDialogOpen(false);
+    try {
+      await onAddCategory(name);
+      setCategoryName("");
+      setError("");
+      setCategoryDialogOpen(false);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Could not save category.");
+    }
   }
 
   return (
@@ -274,7 +296,7 @@ export default function Expenses({
               Expense records
             </Typography>
             <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
-              {records.length} {records.length === 1 ? "record" : "records"}
+              {isLoading ? "Loading expenses..." : `${records.length} ${records.length === 1 ? "record" : "records"}`}
             </Typography>
           </div>
         </div>
@@ -308,7 +330,7 @@ export default function Expenses({
                   </TableCell>
                 </TableRow>
               ))}
-              {records.length === 0 && (
+              {!isLoading && records.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} align="center" sx={{ py: 6, color: "text.secondary" }}>
                     No expenses recorded yet. Add an expense to get started.
@@ -318,6 +340,7 @@ export default function Expenses({
             </TableBody>
           </Table>
         </TableContainer>
+        {isLoading && <Typography role="status" sx={{ p: 2, color: "text.secondary", fontSize: 13 }}>Loading expenses...</Typography>}
       </Paper>
 
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderColor: "#e5eaf1", borderRadius: 3 }}>

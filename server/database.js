@@ -99,6 +99,7 @@ const seedData = database.transaction(() => {
     { id: "15l", name: "15L Container", description: "15-liter water refill", price: 15 },
     { id: "mineral", name: "Water Container with Mineral Water", description: "Container + mineral water", price: 220 },
     { id: "empty", name: "Empty Water Container", description: "Container only · No water", price: 200 },
+    { id: "custom-sale", name: "Custom sale", description: "One-time custom charge", price: 0 },
   ].forEach((product) => insertProduct.run(product));
 
   [

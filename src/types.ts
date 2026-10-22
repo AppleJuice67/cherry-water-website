@@ -5,6 +5,7 @@ export type OrderItem = {
   name: string;
   price: number;
   quantity: number;
+  totalAmount?: number;
 };
 
 export type SalesRecord = {

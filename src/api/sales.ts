@@ -3,7 +3,7 @@ import type { OrderItem, SalesRecord } from "../types";
 type CreateSaleRequest = {
   customer: string;
   paymentMethod: "Cash" | "GCash";
-  items: Pick<OrderItem, "id" | "quantity">[];
+  items: OrderItem[];
 };
 
 // Load every saved sale so Sales History remains populated after a reload.
@@ -17,7 +17,7 @@ export async function getSalesHistory(signal?: AbortSignal): Promise<SalesRecord
   return response.json() as Promise<SalesRecord[]>;
 }
 
-// Send an order to the API, where product prices are checked against SQLite.
+// Send an order to the API, where standard prices are checked against SQLite.
 export async function createSale(order: CreateSaleRequest): Promise<SalesRecord> {
   const response = await fetch("/api/sales", {
     method: "POST",
@@ -25,7 +25,11 @@ export async function createSale(order: CreateSaleRequest): Promise<SalesRecord>
     body: JSON.stringify({
       customer: order.customer,
       paymentMethod: order.paymentMethod,
-      items: order.items.map(({ id, quantity }) => ({ productId: id, quantity })),
+      items: order.items.map(({ id, price, quantity, totalAmount }) => ({
+        productId: id.startsWith("custom-sale:") ? "custom-sale" : id,
+        quantity,
+        ...(id.startsWith("custom-sale:") ? { amount: totalAmount ?? price * quantity } : {}),
+      })),
     }),
   });
 

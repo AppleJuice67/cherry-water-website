@@ -3,8 +3,8 @@ import AppLayout from "./components/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import { getDashboardData, type DashboardData } from "./api/dashboard";
 import { createSale, getSalesHistory } from "./api/sales";
+import { createExpense, createExpenseCategory, getExpenses } from "./api/expenses";
 import { initialInventoryCategories, initialInventoryItems } from "./data/inventoryData";
-import { initialExpenseCategories } from "./data/expenseData";
 import type {
   ExpenseCategory,
   ExpenseRecord,
@@ -32,8 +32,11 @@ export default function App() {
   const [salesLoadAttempt, setSalesLoadAttempt] = useState(0);
   const [inventoryCategories, setInventoryCategories] = useState<InventoryCategory[]>(initialInventoryCategories);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(initialInventoryItems);
-  const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>(initialExpenseCategories);
+  const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([]);
   const [expenseRecords, setExpenseRecords] = useState<ExpenseRecord[]>([]);
+  const [isExpensesLoading, setIsExpensesLoading] = useState(false);
+  const [expensesError, setExpensesError] = useState("");
+  const [expensesLoadAttempt, setExpensesLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (page !== "Dashboard") return;
@@ -75,6 +78,29 @@ export default function App() {
     return () => controller.abort();
   }, [page, salesLoadAttempt]);
 
+  useEffect(() => {
+    if (page !== "Expenses") return;
+
+    const controller = new AbortController();
+    setIsExpensesLoading(true);
+    setExpensesError("");
+
+    getExpenses(controller.signal)
+      .then(({ categories, records }) => {
+        setExpenseCategories(categories);
+        setExpenseRecords(records);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setExpensesError(error instanceof Error ? error.message : "Could not load expenses.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsExpensesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [page, expensesLoadAttempt]);
+
   async function completeOrder(items: OrderItem[], customer: string) {
     const sale = await createSale({ items, customer, paymentMethod: "Cash" });
     setSalesRecords((currentRecords) => [sale, ...currentRecords]);
@@ -101,18 +127,14 @@ export default function App() {
     );
   }
 
-  function addExpenseCategory(name: string) {
-    setExpenseCategories((current) => [
-      ...current,
-      { id: `expense-category-${Date.now()}-${current.length}`, name },
-    ]);
+  async function addExpenseCategory(name: string) {
+    const category = await createExpenseCategory(name);
+    setExpenseCategories((current) => [...current, category]);
   }
 
-  function addExpense(expense: Omit<ExpenseRecord, "id">) {
-    setExpenseRecords((current) => [
-      { ...expense, id: `expense-${Date.now()}-${current.length}` },
-      ...current,
-    ]);
+  async function addExpense(expense: Omit<ExpenseRecord, "id">) {
+    const record = await createExpense(expense);
+    setExpenseRecords((current) => [record, ...current]);
   }
 
   const localDate = new Date();
@@ -185,12 +207,27 @@ export default function App() {
             onAddCategory={addInventoryCategory}
             onUpdateQuantity={updateInventoryQuantity}
           />
+        ) : expensesError ? (
+          <main className="page-content">
+            <p role="alert">{expensesError}</p>
+            <button
+              className="text-button f-semibold"
+              onClick={() => {
+                setExpensesError("");
+                setIsExpensesLoading(true);
+                setExpensesLoadAttempt((attempt) => attempt + 1);
+              }}
+            >
+              Try again
+            </button>
+          </main>
         ) : (
           <Expenses
             categories={expenseCategories}
             records={expenseRecords}
             onAddCategory={addExpenseCategory}
             onAddExpense={addExpense}
+            isLoading={isExpensesLoading}
           />
         )}
       </Suspense>

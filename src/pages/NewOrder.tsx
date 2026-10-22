@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button, InputAdornment, TextField } from "@mui/material";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutlineOutlined";
 import AttachMoneyOutlined from "@mui/icons-material/AttachMoneyOutlined";
@@ -18,12 +18,25 @@ export default function NewOrder({
 }) {
   const [items, setItems] = useState<OrderItem[]>([]);
   const [search, setSearch] = useState("");
+  const [customAmount, setCustomAmount] = useState("");
+  const [customRefills, setCustomRefills] = useState("1");
   const [cash, setCash] = useState(500);
   const [customer, setCustomer] = useState("Walk-in customer");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
+  const subtotal = items.reduce(
+    (total, item) => total + (item.totalAmount ?? item.price * item.quantity),
+    0,
+  );
   const itemCount = items.reduce((total, item) => total + item.quantity, 0);
+  const customAmountValue = Number(customAmount);
+  const customRefillsValue = Number(customRefills);
+  const isCustomAmountValid = customAmount.trim() !== ""
+    && Number.isFinite(customAmountValue)
+    && customAmountValue > 0;
+  const isCustomRefillsValid = customRefills.trim() !== ""
+    && Number.isSafeInteger(customRefillsValue)
+    && customRefillsValue > 0;
   const filteredProducts = useMemo(
     () => products.filter((product) => product.name.toLowerCase().includes(search.toLowerCase())),
     [search],
@@ -44,6 +57,24 @@ export default function NewOrder({
         ? current.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
         : [...current, { id: product.id, name: product.name, price: product.price, quantity: 1 }];
     });
+  }
+
+  function addCustomSale(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!isCustomAmountValid || !isCustomRefillsValid) return;
+
+    setItems((current) => [
+      ...current,
+      {
+        id: `custom-sale:${crypto.randomUUID()}`,
+        name: "Custom sale",
+        price: customAmountValue / customRefillsValue,
+        quantity: customRefillsValue,
+        totalAmount: customAmountValue,
+      },
+    ]);
+    setCustomAmount("");
+    setCustomRefills("1");
   }
 
   // Save the order before navigating away, and keep it visible if the API rejects it.
@@ -71,7 +102,7 @@ export default function NewOrder({
           variant="outlined"
           startIcon={<RestartAltOutlined />}
           sx={{ minHeight: 48 }}
-          onClick={() => { setItems([]); setCash(500); setSearch(""); setCustomer("Walk-in customer"); }}
+          onClick={() => { setItems([]); setCustomAmount(""); setCustomRefills("1"); setCash(500); setSearch(""); setCustomer("Walk-in customer"); }}
         >
           Reset order
         </Button>
@@ -121,17 +152,42 @@ export default function NewOrder({
               );
             })}
             {!search && (
-              <button className="product-card" onClick={() => setSearch("Custom sale")}>
+              <form className="product-card custom-sale-card" onSubmit={addCustomSale}>
                 <span className="product-status">
                   <i><AttachMoneyOutlined sx={{ fontSize: 20 }} /></i>
-                  <AddCircleOutline sx={{ fontSize: 20 }} />
                 </span>
                 <span className="product-copy">
                   <strong className="f-semibold">Custom Sale</strong>
-                  <small className="f-regular">Set a description and price</small>
+                  <small className="f-regular">Set the total charge and refill count</small>
                 </span>
-                <b className="product-price custom f-semibold">Enter amount</b>
-              </button>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="Total amount to charge"
+                  value={customAmount}
+                  onChange={(event) => setCustomAmount(event.target.value)}
+                  slotProps={{ htmlInput: { min: "0.01", step: "0.01" } }}
+                />
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="Number of refills"
+                  value={customRefills}
+                  onChange={(event) => setCustomRefills(event.target.value)}
+                  slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  disabled={!isCustomAmountValid || !isCustomRefillsValid}
+                  startIcon={<AddCircleOutline />}
+                  sx={{ alignSelf: "flex-start" }}
+                >
+                  Add custom sale
+                </Button>
+              </form>
             )}
           </div>
         </div>
@@ -149,7 +205,11 @@ export default function NewOrder({
             {items.map((item) => (
               <div className="order-item" key={item.id}>
                 <strong className="f-semibold">{item.name}</strong>
-                <small className="f-regular">₱{item.price.toFixed(2)} each</small>
+                <small className="f-regular">
+                  {item.totalAmount === undefined
+                    ? `₱${item.price.toFixed(2)} each`
+                    : `${item.quantity} refills · total charge`}
+                </small>
                 <div className="quantity-row">
                   <span className="quantity-control">
                     <button aria-label={`Decrease ${item.name} quantity`} onClick={() => updateQuantity(item.id, -1)}>
@@ -161,7 +221,9 @@ export default function NewOrder({
                     </button>
                   </span>
                   <span className="item-total">
-                    <b className="f-semibold">₱{(item.price * item.quantity).toFixed(2)}</b>
+                    <b className="f-semibold">
+                      ₱{(item.totalAmount ?? item.price * item.quantity).toFixed(2)}
+                    </b>
                     <button
                       aria-label={`Remove ${item.name}`}
                       onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}
