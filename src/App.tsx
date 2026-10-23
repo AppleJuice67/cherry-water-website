@@ -25,6 +25,21 @@ const Inventory = lazy(() => import("./pages/Inventory"));
 const NewOrder = lazy(() => import("./pages/NewOrder"));
 const SalesHistory = lazy(() => import("./pages/SalesHistory"));
 
+const pageRoutes: Record<Page, string> = {
+  Dashboard: "dashboard",
+  "New Order": "new-order",
+  "Sales History": "sales-history",
+  Inventory: "inventory",
+  Expenses: "expenses",
+};
+
+// Resolve known hash routes so the active page survives reloads and supports direct links.
+function getPageFromHash(): Page {
+  const route = window.location.hash.replace(/^#\/?/, "");
+  return (Object.entries(pageRoutes).find(([, path]) => path === route)?.[0] as Page | undefined)
+    ?? "Dashboard";
+}
+
 // Format local calendar dates the same way as the date input and API.
 function getLocalDateString() {
   const localDate = new Date();
@@ -36,7 +51,7 @@ function getLocalDateString() {
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>("Dashboard");
+  const [page, setPage] = useState<Page>(getPageFromHash);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>("today");
   const [dashboardDate, setDashboardDate] = useState(getLocalDateString);
@@ -57,6 +72,30 @@ export default function App() {
   const [isExpensesLoading, setIsExpensesLoading] = useState(false);
   const [expensesError, setExpensesError] = useState("");
   const [expensesLoadAttempt, setExpensesLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    function syncPageFromHash() {
+      const currentPage = getPageFromHash();
+      setPage(currentPage);
+      const expectedHash = `#/${pageRoutes[currentPage]}`;
+      if (window.location.hash !== expectedHash) {
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${expectedHash}`);
+      }
+    }
+
+    syncPageFromHash();
+    window.addEventListener("hashchange", syncPageFromHash);
+    return () => window.removeEventListener("hashchange", syncPageFromHash);
+  }, []);
+
+  function navigateToPage(nextPage: Page) {
+    const nextHash = `#/${pageRoutes[nextPage]}`;
+    if (window.location.hash === nextHash) {
+      setPage(nextPage);
+      return;
+    }
+    window.location.hash = nextHash;
+  }
 
   useEffect(() => {
     if (page !== "Dashboard") return;
@@ -147,7 +186,7 @@ export default function App() {
   async function completeOrder(items: OrderItem[], customer: string) {
     const sale = await createSale({ items, customer, paymentMethod: "Cash" });
     setSalesRecords((currentRecords) => [sale, ...currentRecords]);
-    setPage("Sales History");
+    navigateToPage("Sales History");
   }
 
   async function addInventoryItem(item: Omit<InventoryItem, "id">) {
@@ -180,7 +219,7 @@ export default function App() {
   const currentDate = getLocalDateString();
 
   return (
-    <AppLayout page={page} onNavigate={setPage}>
+    <AppLayout page={page} onNavigate={navigateToPage}>
       <Suspense fallback={<main className="page-content">Loading page...</main>}>
         {page === "Dashboard" ? (
           isDashboardLoading ? (
@@ -201,9 +240,9 @@ export default function App() {
             </main>
           ) : dashboardData ? (
             <Dashboard
-              onNewOrder={() => setPage("New Order")}
-              onViewSalesHistory={() => setPage("Sales History")}
-              onViewExpenses={() => setPage("Expenses")}
+              onNewOrder={() => navigateToPage("New Order")}
+              onViewSalesHistory={() => navigateToPage("Sales History")}
+              onViewExpenses={() => navigateToPage("Expenses")}
               dateRange={dashboardRange}
               onDateRangeChange={setDashboardRange}
               selectedDate={dashboardDate}
