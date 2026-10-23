@@ -1,11 +1,9 @@
 import { Button } from "@mui/material";
 import AddShoppingCartOutlined from "@mui/icons-material/AddShoppingCartOutlined";
 import CalendarTodayOutlined from "@mui/icons-material/CalendarTodayOutlined";
-import ChevronRight from "@mui/icons-material/ChevronRight";
-import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import UpdateOutlined from "@mui/icons-material/UpdateOutlined";
 import { metrics } from "../data/dashboardData";
-import type { ExpenseRow, InventoryItem, SalesRecord } from "../types";
+import type { ExpenseRow, SalesRecord } from "../types";
 
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 const wholeCurrency = new Intl.NumberFormat("en-PH", {
@@ -14,32 +12,31 @@ const wholeCurrency = new Intl.NumberFormat("en-PH", {
   maximumFractionDigits: 0,
 });
 
+// Build the dashboard's sales and expense summaries from the data loaded by the app.
 export default function Dashboard({
   onNewOrder,
   onViewSalesHistory,
-  onViewInventory,
   onViewExpenses,
   today,
   salesRecords,
-  inventoryItems,
   dailyExpenses,
   expenseTotal,
 }: {
   onNewOrder: () => void;
   onViewSalesHistory: () => void;
-  onViewInventory: () => void;
   onViewExpenses: () => void;
   today: string;
   salesRecords: SalesRecord[];
-  inventoryItems: InventoryItem[];
   dailyExpenses: ExpenseRow[];
   expenseTotal: number;
 }) {
   const todayRecords = salesRecords.filter((record) => record.date === today);
+  // Refunded orders remain visible in the activity list but do not add to sales totals.
   const paidTodayRecords = todayRecords.filter((record) => record.status === "Paid");
   const todaySales = paidTodayRecords.reduce((total, record) => total + record.amount, 0);
   const todayUnits = paidTodayRecords.reduce((total, record) => total + record.refills, 0);
   const recentTransactions = todayRecords.slice(0, 5);
+  // Use UTC consistently so the chart's date keys match the API's YYYY-MM-DD dates.
   const weeklySales = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(`${today}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() - (6 - index));
@@ -54,12 +51,6 @@ export default function Dashboard({
   });
   const weeklyTotal = weeklySales.reduce((total, day) => total + day.amount, 0);
   const chartMaximum = Math.max(1000, Math.ceil(Math.max(...weeklySales.map((day) => day.amount)) / 1000) * 1000);
-  const lowStockItems = inventoryItems.filter(
-    (item): item is InventoryItem & { quantity: number } =>
-      item.quantity !== null
-      && (item.quantity === 0
-        || (item.minimumStock !== null && item.quantity <= item.minimumStock)),
-  );
   const dashboardMetrics = metrics.map((metric) => {
     if (metric.label === "Today's Sales") {
       return {
@@ -172,36 +163,6 @@ export default function Dashboard({
         </div>
 
         <aside className="dashboard-side">
-          <article className="panel stock-card">
-            <div className="panel-heading">
-              <h2 className="f-semibold">Low-stock alerts</h2><b className="count f-semibold">{lowStockItems.length}</b>
-            </div>
-            <p className="f-regular intro">Alerts are based on the minimum stock set for each item.</p>
-            {lowStockItems.map((item) => (
-              <div className="stock-item" key={item.name}>
-                <strong className="f-medium"><Inventory2Outlined sx={{ fontSize: 17 }} />{item.name}</strong>
-                <div>
-                  <span className="f-medium">{item.quantity} {item.unit} left</span>
-                  <small className="f-regular">
-                    Minimum: {item.minimumStock === null ? "Not set" : `${item.minimumStock} ${item.unit}`}
-                  </small>
-                </div>
-                <i>
-                  <b style={{
-                    width: `${item.minimumStock !== null && item.minimumStock > 0
-                      ? Math.min(100, item.quantity / item.minimumStock * 100)
-                      : 0}%`,
-                  }} />
-                </i>
-              </div>
-            ))}
-            {lowStockItems.length === 0 && (
-              <p className="f-regular intro">No items are below their minimum stock. Set stock levels in Inventory to enable alerts.</p>
-            )}
-            <button className="inventory-button f-semibold" onClick={onViewInventory}>
-              View inventory <ChevronRight sx={{ fontSize: 14 }} />
-            </button>
-          </article>
           <article className="panel expense-card">
             <div className="panel-heading">
               <h2 className="f-semibold">Today's expenses</h2>

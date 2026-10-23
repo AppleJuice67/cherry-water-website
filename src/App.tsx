@@ -168,11 +168,9 @@ export default function App() {
             <Dashboard
               onNewOrder={() => setPage("New Order")}
               onViewSalesHistory={() => setPage("Sales History")}
-              onViewInventory={() => setPage("Inventory")}
               onViewExpenses={() => setPage("Expenses")}
               today={dashboardData.today}
               salesRecords={dashboardData.salesRecords}
-              inventoryItems={dashboardData.inventoryItems}
               dailyExpenses={dashboardData.dailyExpenses}
               expenseTotal={dashboardData.expenseTotal}
             />

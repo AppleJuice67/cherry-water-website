@@ -1,9 +1,8 @@
-import type { ExpenseRow, InventoryItem, SalesRecord } from "../types";
+import type { ExpenseRow, SalesRecord } from "../types";
 
 export type DashboardData = {
   today: string;
   salesRecords: SalesRecord[];
-  inventoryItems: InventoryItem[];
   dailyExpenses: ExpenseRow[];
   expenseTotal: number;
 };

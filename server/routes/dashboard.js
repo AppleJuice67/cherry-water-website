@@ -3,7 +3,7 @@ import { database } from "../database.js";
 
 const router = Router();
 
-// GET /api/dashboard — returns the recent sales, inventory, and today's expenses.
+// GET /api/dashboard — returns the recent sales and today's expenses.
 router.get("/dashboard", (_request, response) => {
   const { today } = database
     .prepare("SELECT date('now', 'localtime') AS today")
@@ -36,20 +36,6 @@ router.get("/dashboard", (_request, response) => {
       }).format(new Date(`${sale.date}T${local_time}`)),
     }));
 
-  const inventoryItems = database
-    .prepare(`
-      SELECT
-        id,
-        name,
-        category_id AS categoryId,
-        unit,
-        quantity,
-        minimum_stock AS minimumStock
-      FROM inventory_items
-      ORDER BY name
-    `)
-    .all();
-
   const dailyExpenses = database
     .prepare(`
       SELECT
@@ -65,7 +51,7 @@ router.get("/dashboard", (_request, response) => {
 
   const expenseTotal = dailyExpenses.reduce((total, expense) => total + expense.amount, 0);
 
-  response.json({ today, salesRecords, inventoryItems, dailyExpenses, expenseTotal });
+  response.json({ today, salesRecords, dailyExpenses, expenseTotal });
 });
 
 export default router;

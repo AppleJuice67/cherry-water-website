@@ -68,11 +68,7 @@ button { cursor: pointer; }
 .transaction-row > span:first-child { display: flex; flex-direction: column; gap: 5px; }.transaction-row small, .transaction-row > span { color: #718096; }.transaction-row .amount { text-align: right; }
 .transaction-row em { justify-self: end; width: fit-content; border-radius: 6px; background: #edf4ff; padding: 5px 9px; color: #2563eb; font-size: 10px; font-style: normal; }
 .table-note { margin: 0; padding: 13px 24px; border-top: 1px solid #e5eaf1; color: #718096; font-size: 11px; }
-.stock-card, .expense-card { display: flex; flex-direction: column; gap: 18px; padding: 22px; }.stock-card { gap: 22px; }
-.count { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 6px; background: #edf4ff; color: #2563eb; font-size: 12px; }.stock-card .intro { margin: 0; color: #718096; font-size: 12px; }
-.stock-item { display: flex; flex-direction: column; gap: 9px; }.stock-item > strong { display: flex; align-items: center; gap: 10px; font-size: 13px; }.stock-item > div { display: flex; justify-content: space-between; }.stock-item span { color: #2563eb; font-size: 11px; }.stock-item small { color: #718096; font-size: 10px; }
-.stock-item > i { height: 4px; overflow: hidden; border-radius: 99px; background: #eaf0f7; }.stock-item > i b { display: block; height: 100%; border-radius: inherit; background: #b5cef7; }
-.inventory-button { display: flex; width: 100%; height: 36px; align-items: center; justify-content: center; gap: 8px; border: 1px solid #e5eaf1; border-radius: 8px; background: white; color: #2563eb; font-size: 12px; }
+.expense-card { display: flex; flex-direction: column; gap: 18px; padding: 22px; }
 .expense-row, .expense-total { display: flex; justify-content: space-between; font-size: 12px; }.expense-row span { color: #718096; }.expense-total { padding-top: 16px; border-top: 1px solid #e5eaf1; font-size: 13px; }.expense-total strong:last-child { font-size: 14px; }
 .expense-category-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .update { display: flex; align-items: center; gap: 7px; margin: 0; color: #718096; font-size: 11px; }
