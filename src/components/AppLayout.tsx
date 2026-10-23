@@ -8,7 +8,6 @@ import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
 import PointOfSaleOutlined from "@mui/icons-material/PointOfSaleOutlined";
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
-import TrendingUpOutlined from "@mui/icons-material/TrendingUpOutlined";
 import WaterDropOutlined from "@mui/icons-material/WaterDropOutlined";
 import type { Page } from "../types";
 
@@ -18,7 +17,6 @@ const navItems = [
   { label: "Sales History", page: "Sales History", icon: ReceiptLongOutlined },
   { label: "Inventory", page: "Inventory", icon: Inventory2Outlined },
   { label: "Expenses", page: "Expenses", icon: PaymentsOutlined },
-  { label: "Reports", icon: TrendingUpOutlined },
 ] as const;
 
 function Sidebar({ page, onNavigate }: { page: Page; onNavigate: (page: Page) => void }) {
