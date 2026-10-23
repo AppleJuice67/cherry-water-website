@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import AppLayout from "./components/AppLayout";
 import Dashboard from "./pages/Dashboard";
-import { getDashboardData, type DashboardData } from "./api/dashboard";
+import { getDashboardData, type DashboardData, type DashboardRange } from "./api/dashboard";
 import { createSale, getSalesHistory } from "./api/sales";
 import { createExpense, createExpenseCategory, getExpenses } from "./api/expenses";
 import { initialInventoryCategories, initialInventoryItems } from "./data/inventoryData";
@@ -20,9 +20,21 @@ const Inventory = lazy(() => import("./pages/Inventory"));
 const NewOrder = lazy(() => import("./pages/NewOrder"));
 const SalesHistory = lazy(() => import("./pages/SalesHistory"));
 
+// Format local calendar dates the same way as the date input and API.
+function getLocalDateString() {
+  const localDate = new Date();
+  return [
+    localDate.getFullYear(),
+    String(localDate.getMonth() + 1).padStart(2, "0"),
+    String(localDate.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export default function App() {
   const [page, setPage] = useState<Page>("Dashboard");
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardRange, setDashboardRange] = useState<DashboardRange>("today");
+  const [dashboardDate, setDashboardDate] = useState(getLocalDateString);
   const [dashboardError, setDashboardError] = useState("");
   const [isDashboardLoading, setIsDashboardLoading] = useState(true);
   const [dashboardLoadAttempt, setDashboardLoadAttempt] = useState(0);
@@ -45,7 +57,7 @@ export default function App() {
     setIsDashboardLoading(true);
     setDashboardError("");
 
-    getDashboardData(controller.signal)
+    getDashboardData(dashboardRange, dashboardDate, controller.signal)
       .then(setDashboardData)
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -56,7 +68,7 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [page, dashboardLoadAttempt]);
+  }, [page, dashboardLoadAttempt, dashboardRange, dashboardDate]);
 
   useEffect(() => {
     if (page !== "Sales History") return;
@@ -137,12 +149,7 @@ export default function App() {
     setExpenseRecords((current) => [record, ...current]);
   }
 
-  const localDate = new Date();
-  const currentDate = [
-    localDate.getFullYear(),
-    String(localDate.getMonth() + 1).padStart(2, "0"),
-    String(localDate.getDate()).padStart(2, "0"),
-  ].join("-");
+  const currentDate = getLocalDateString();
 
   return (
     <AppLayout page={page} onNavigate={setPage}>
@@ -169,9 +176,13 @@ export default function App() {
               onNewOrder={() => setPage("New Order")}
               onViewSalesHistory={() => setPage("Sales History")}
               onViewExpenses={() => setPage("Expenses")}
+              dateRange={dashboardRange}
+              onDateRangeChange={setDashboardRange}
+              selectedDate={dashboardDate}
+              onSelectedDateChange={setDashboardDate}
               today={dashboardData.today}
               salesRecords={dashboardData.salesRecords}
-              dailyExpenses={dashboardData.dailyExpenses}
+              expenses={dashboardData.expenses}
               expenseTotal={dashboardData.expenseTotal}
             />
           ) : null
