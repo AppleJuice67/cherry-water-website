@@ -4,7 +4,12 @@ import Dashboard from "./pages/Dashboard";
 import { getDashboardData, type DashboardData, type DashboardRange } from "./api/dashboard";
 import { createSale, getSalesHistory } from "./api/sales";
 import { createExpense, createExpenseCategory, getExpenses } from "./api/expenses";
-import { initialInventoryCategories, initialInventoryItems } from "./data/inventoryData";
+import {
+  createInventoryCategory,
+  createInventoryItem,
+  getInventory,
+  updateInventoryQuantity as saveInventoryQuantity,
+} from "./api/inventory";
 import type {
   ExpenseCategory,
   ExpenseRecord,
@@ -42,8 +47,11 @@ export default function App() {
   const [isSalesLoading, setIsSalesLoading] = useState(false);
   const [salesError, setSalesError] = useState("");
   const [salesLoadAttempt, setSalesLoadAttempt] = useState(0);
-  const [inventoryCategories, setInventoryCategories] = useState<InventoryCategory[]>(initialInventoryCategories);
-  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(initialInventoryItems);
+  const [inventoryCategories, setInventoryCategories] = useState<InventoryCategory[]>([]);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
+  const [isInventoryLoading, setIsInventoryLoading] = useState(false);
+  const [inventoryError, setInventoryError] = useState("");
+  const [inventoryLoadAttempt, setInventoryLoadAttempt] = useState(0);
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([]);
   const [expenseRecords, setExpenseRecords] = useState<ExpenseRecord[]>([]);
   const [isExpensesLoading, setIsExpensesLoading] = useState(false);
@@ -91,6 +99,29 @@ export default function App() {
   }, [page, salesLoadAttempt]);
 
   useEffect(() => {
+    if (page !== "Inventory") return;
+
+    const controller = new AbortController();
+    setIsInventoryLoading(true);
+    setInventoryError("");
+
+    getInventory(controller.signal)
+      .then(({ categories, items }) => {
+        setInventoryCategories(categories);
+        setInventoryItems(items);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setInventoryError(error instanceof Error ? error.message : "Could not load inventory.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsInventoryLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [page, inventoryLoadAttempt]);
+
+  useEffect(() => {
     if (page !== "Expenses") return;
 
     const controller = new AbortController();
@@ -119,23 +150,20 @@ export default function App() {
     setPage("Sales History");
   }
 
-  function addInventoryItem(item: Omit<InventoryItem, "id">) {
-    setInventoryItems((current) => [
-      ...current,
-      { ...item, id: `inventory-${Date.now()}-${current.length}` },
-    ]);
+  async function addInventoryItem(item: Omit<InventoryItem, "id">) {
+    const createdItem = await createInventoryItem(item);
+    setInventoryItems((current) => [...current, createdItem]);
   }
 
-  function addInventoryCategory(name: string) {
-    setInventoryCategories((current) => [
-      ...current,
-      { id: `category-${Date.now()}-${current.length}`, name },
-    ]);
+  async function addInventoryCategory(name: string) {
+    const category = await createInventoryCategory(name);
+    setInventoryCategories((current) => [...current, category]);
   }
 
-  function updateInventoryQuantity(itemId: string, quantity: number) {
+  async function updateInventoryQuantity(itemId: string, quantity: number) {
+    const updatedItem = await saveInventoryQuantity(itemId, quantity);
     setInventoryItems((current) =>
-      current.map((item) => item.id === itemId ? { ...item, quantity } : item),
+      current.map((item) => item.id === itemId ? updatedItem : item),
     );
   }
 
@@ -209,13 +237,31 @@ export default function App() {
             <SalesHistory records={salesRecords} today={dashboardData?.today ?? currentDate} />
           )
         ) : page === "Inventory" ? (
-          <Inventory
-            items={inventoryItems}
-            categories={inventoryCategories}
-            onAddItem={addInventoryItem}
-            onAddCategory={addInventoryCategory}
-            onUpdateQuantity={updateInventoryQuantity}
-          />
+          isInventoryLoading ? (
+            <main className="page-content" role="status">Loading inventory...</main>
+          ) : inventoryError ? (
+            <main className="page-content">
+              <p role="alert">{inventoryError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => {
+                  setInventoryError("");
+                  setIsInventoryLoading(true);
+                  setInventoryLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Try again
+              </button>
+            </main>
+          ) : (
+            <Inventory
+              items={inventoryItems}
+              categories={inventoryCategories}
+              onAddItem={addInventoryItem}
+              onAddCategory={addInventoryCategory}
+              onUpdateQuantity={updateInventoryQuantity}
+            />
+          )
         ) : expensesError ? (
           <main className="page-content">
             <p role="alert">{expensesError}</p>

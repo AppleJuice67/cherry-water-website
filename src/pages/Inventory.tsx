@@ -56,9 +56,9 @@ export default function Inventory({
 }: {
   items: InventoryItem[];
   categories: InventoryCategory[];
-  onAddItem: (item: Omit<InventoryItem, "id">) => void;
-  onAddCategory: (name: string) => void;
-  onUpdateQuantity: (itemId: string, quantity: number) => void;
+  onAddItem: (item: Omit<InventoryItem, "id">) => Promise<void>;
+  onAddCategory: (name: string) => Promise<void>;
+  onUpdateQuantity: (itemId: string, quantity: number) => Promise<void>;
 }) {
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
@@ -79,7 +79,7 @@ export default function Inventory({
       (item.quantity !== null && item.minimumStock !== null && item.quantity <= item.minimumStock),
   ).length;
 
-  function submitItem(event: React.FormEvent<HTMLFormElement>) {
+  async function submitItem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = itemForm.name.trim();
     const unit = itemForm.unit.trim();
@@ -96,19 +96,24 @@ export default function Inventory({
       setFormError("Stock quantities must be zero or greater.");
       return;
     }
-    onAddItem({
-      name,
-      categoryId: itemForm.categoryId,
-      unit,
-      quantity: itemForm.quantity === "" ? null : quantity,
-      minimumStock,
-    });
+    try {
+      await onAddItem({
+        name,
+        categoryId: itemForm.categoryId,
+        unit,
+        quantity: itemForm.quantity === "" ? null : quantity,
+        minimumStock,
+      });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not add inventory item.");
+      return;
+    }
     setItemForm(emptyItemForm);
     setFormError("");
     setItemDialogOpen(false);
   }
 
-  function submitCategory(event: React.FormEvent<HTMLFormElement>) {
+  async function submitCategory(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalizedName = categoryName.trim();
     if (!normalizedName) {
@@ -119,20 +124,30 @@ export default function Inventory({
       setFormError("That category already exists.");
       return;
     }
-    onAddCategory(normalizedName);
+    try {
+      await onAddCategory(normalizedName);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not add inventory category.");
+      return;
+    }
     setCategoryName("");
     setFormError("");
     setCategoryDialogOpen(false);
   }
 
-  function saveQuantity(event: React.FormEvent<HTMLFormElement>) {
+  async function saveQuantity(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const quantity = Number(quantityInput);
     if (!quantityDialogItem || quantityInput === "" || !Number.isFinite(quantity) || quantity < 0) {
       setFormError("Enter a stock quantity of zero or greater.");
       return;
     }
-    onUpdateQuantity(quantityDialogItem.id, quantity);
+    try {
+      await onUpdateQuantity(quantityDialogItem.id, quantity);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not save stock quantity.");
+      return;
+    }
     setQuantityDialogItem(null);
     setQuantityInput("");
     setFormError("");
