@@ -1,25 +1,28 @@
-import type { ExpenseRow, SalesRecord } from "../types";
+import type { ExpenseRow, SalesRecord } from "../types"
 
-export type DashboardRange = "today" | "7days" | "all" | "date";
+import { loadDashboard, type DashboardRange } from "../db/service"
+
+export type { DashboardRange }
 
 export type DashboardData = {
-  today: string;
-  salesRecords: SalesRecord[];
-  expenses: ExpenseRow[];
-  expenseTotal: number;
-};
+  // Today's date on this device (YYYY-MM-DD).
+  today: string
 
-// Fetch the dashboard data already filtered to the selected date range.
+  salesRecords: SalesRecord[]
+
+  expenses: ExpenseRow[]
+
+  expenseTotal: number
+}
+
+// Load sales and expense totals for the selected period.
+
 export async function getDashboardData(
   range: DashboardRange,
+
   date: string,
-  signal?: AbortSignal,
+
+  _signal?: AbortSignal,
 ): Promise<DashboardData> {
-  const response = await fetch(`/api/dashboard?range=${range}&date=${encodeURIComponent(date)}`, { signal });
-
-  if (!response.ok) {
-    throw new Error(`Could not load dashboard data (HTTP ${response.status}).`);
-  }
-
-  return response.json() as Promise<DashboardData>;
+  return loadDashboard(range, date)
 }

@@ -1,46 +1,93 @@
-import { createTheme } from "@mui/material/styles";
+import { createTheme } from "@mui/material/styles"
+
+// Ripple design tokens. Keep these in sync with the CSS variables in index.css.
+const ink = "#0b1020"
+const line = "#e6e6e1"
+const accent = "#22d3ee"
+const accentStrong = "#0e7490"
+const accentSoft = "#e0f7fb"
+
+const fontStack =
+  '"Inter Tight", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
 
 const theme = createTheme({
   palette: {
-    primary: { main: "#2563eb" },
-    text: { primary: "#152c4b", secondary: "#718096" },
-    background: { default: "#f5f7fa", paper: "#ffffff" },
+    // Primary actions are cyan with dark ink text (readable on both).
+    primary: { main: accent, dark: "#06b6d4", contrastText: ink },
+    secondary: { main: ink },
+    text: { primary: ink, secondary: "#5b6275" },
+    background: { default: "#f7f7f5", paper: "#ffffff" },
+    divider: line,
+    success: { main: "#166534" },
+    error: { main: "#b91c1c" },
+    warning: { main: "#b45309" },
   },
+
   typography: {
-    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-    button: {
-      fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-      fontWeight: 600,
-      textTransform: "none",
-    },
+    fontFamily: fontStack,
+    h1: { fontFamily: '"Space Grotesk", ' + fontStack, fontWeight: 700 },
+    h2: { fontFamily: '"Space Grotesk", ' + fontStack, fontWeight: 700 },
+    button: { fontFamily: fontStack, fontWeight: 700, textTransform: "none" },
   },
-  shape: { borderRadius: 8 },
+
+  shape: { borderRadius: 12 },
+
   components: {
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
-        root: { minHeight: 42, paddingInline: 16 },
+        // 48px minimum height keeps buttons easy to hit on a tablet.
+        root: { minHeight: 48, paddingInline: 18, borderRadius: 12 },
+        outlined: {
+          color: ink,
+          borderColor: "#d5d5ce",
+          backgroundColor: "#ffffff",
+          "&:hover": { borderColor: ink, backgroundColor: "#f3f3f0" },
+        },
+        text: { color: accentStrong },
       },
     },
-    MuiToggleButton: {
+
+    MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          minHeight: 40,
-          paddingInline: 14,
-          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-          fontSize: 12,
-          textTransform: "none",
-          "&.Mui-selected": {
-            backgroundColor: "#edf4ff",
-            color: "#2563eb",
-          },
-          "&.Mui-selected:hover": {
-            backgroundColor: "#e2edff",
+          borderRadius: 12,
+          backgroundColor: "#ffffff",
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+            borderColor: ink,
+            borderWidth: 2,
           },
         },
       },
     },
-  },
-});
 
-export default theme;
+    MuiInputLabel: {
+      styleOverrides: { root: { "&.Mui-focused": { color: ink } } },
+    },
+
+    MuiToggleButton: {
+      styleOverrides: {
+        root: {
+          minHeight: 44,
+          paddingInline: 16,
+          fontFamily: fontStack,
+          fontSize: 13,
+          textTransform: "none",
+          color: "#5b6275",
+          "&.Mui-selected": { backgroundColor: ink, color: "#ffffff" },
+          "&.Mui-selected:hover": { backgroundColor: "#1a2240" },
+        },
+      },
+    },
+
+    MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
+
+    MuiChip: {
+      styleOverrides: {
+        root: { borderRadius: 999, backgroundColor: accentSoft, color: ink },
+      },
+    },
+  },
+})
+
+export default theme

@@ -20,3 +20,9 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Local data and build output
+data/*.db
+data/*.db-shm
+data/*.db-wal
+dist/

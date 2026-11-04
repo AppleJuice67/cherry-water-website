@@ -1,5 +1,7 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react"
+
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -7,6 +9,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   MenuItem,
   Paper,
   Table,
@@ -17,146 +20,317 @@ import {
   TableRow,
   TextField,
   Typography,
-} from "@mui/material";
-import AddOutlined from "@mui/icons-material/AddOutlined";
-import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
-import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
-import type { ExpenseCategory, ExpenseRecord } from "../types";
+} from "@mui/material"
+
+import AddOutlined from "@mui/icons-material/AddOutlined"
+
+import CategoryOutlined from "@mui/icons-material/CategoryOutlined"
+
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
+
+import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined"
+
+import type { ExpenseCategory, ExpenseRecord } from "../types"
 
 type ExpenseForm = {
-  categoryId: string;
-  date: string;
-  amount: string;
-  note: string;
-};
+  categoryId: string
 
-const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+  date: string
+
+  amount: string
+
+  note: string
+}
+
+const currency = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+})
+
 const utilityCategories = [
-  { id: "water-bill", label: "Water bill", color: "#2563eb" },
+  { id: "water-bill", label: "Water bill", color: "#0e7490" },
+
   { id: "electricity-bill", label: "Electricity bill", color: "#f59e0b" },
-] as const;
+] as const
+
+// Return a local YYYY-MM-DD date for date inputs and same-day comparisons.
 
 function getTodayDate() {
-  const today = new Date();
+  const today = new Date()
+
   return [
     today.getFullYear(),
+
     String(today.getMonth() + 1).padStart(2, "0"),
+
     String(today.getDate()).padStart(2, "0"),
-  ].join("-");
+  ].join("-")
 }
+
+// Start new expense entries with today's date and no preselected amount.
 
 function createEmptyExpenseForm(): ExpenseForm {
-  return { categoryId: "", date: getTodayDate(), amount: "", note: "" };
+  return { categoryId: "", date: getTodayDate(), amount: "", note: "" }
 }
 
+// Build month labels for the six-month utility comparison.
+
 function getRecentMonths(referenceDate: string) {
-  const reference = new Date(`${referenceDate}T00:00:00Z`);
+  const reference = new Date(`${referenceDate}T00:00:00Z`)
+
   return Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth() - (5 - index), 1));
+    const date = new Date(
+      Date.UTC(
+        reference.getUTCFullYear(),
+        reference.getUTCMonth() - (5 - index),
+        1,
+      ),
+    )
+
     return {
       key: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`,
-      label: new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(date),
-    };
-  });
+
+      label: new Intl.DateTimeFormat("en", {
+        month: "short",
+        timeZone: "UTC",
+      }).format(date),
+    }
+  })
 }
+
+// Format date-only strings without shifting them across time zones.
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat("en-PH", {
     month: "short",
+
     day: "numeric",
+
     year: "numeric",
+
     timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
+  }).format(new Date(`${date}T00:00:00Z`))
 }
+
+// Show expense totals, utility trends, records, and entry dialogs.
 
 export default function Expenses({
   categories,
+
   records,
+
   onAddCategory,
+
   onAddExpense,
+
+  onDeleteCategory,
+
+  onDeleteExpense,
+
   isLoading = false,
 }: {
-  categories: ExpenseCategory[];
-  records: ExpenseRecord[];
-  onAddCategory: (name: string) => Promise<void>;
-  onAddExpense: (expense: Omit<ExpenseRecord, "id">) => Promise<void>;
-  isLoading?: boolean;
+  categories: ExpenseCategory[]
+
+  records: ExpenseRecord[]
+
+  onAddCategory: (name: string) => Promise<void>
+
+  onAddExpense: (expense: Omit<ExpenseRecord, "id">) => Promise<void>
+
+  onDeleteCategory: (categoryId: string) => Promise<void>
+
+  onDeleteExpense: (expenseId: string) => Promise<void>
+
+  isLoading?: boolean
 }) {
-  const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
-  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
-  const [form, setForm] = useState<ExpenseForm>(createEmptyExpenseForm);
-  const [categoryName, setCategoryName] = useState("");
-  const [error, setError] = useState("");
+  const [expenseDialogOpen, setExpenseDialogOpen] = useState(false)
+
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+
+  const [form, setForm] = useState<ExpenseForm>(createEmptyExpenseForm)
+
+  const [categoryName, setCategoryName] = useState("")
+
+  const [error, setError] = useState("")
+
+  const [deleteError, setDeleteError] = useState("")
+
+  // Ask first, then delete a category; categories with records are refused.
+  async function deleteCategory(category: ExpenseCategory) {
+    if (!window.confirm(`Delete the category "${category.name}"?`)) return
+
+    setDeleteError("")
+
+    try {
+      await onDeleteCategory(category.id)
+    } catch (caught) {
+      setDeleteError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not delete this category.",
+      )
+    }
+  }
+
+  // Ask first, then delete one expense record.
+  async function deleteExpense(record: ExpenseRecord) {
+    if (!window.confirm("Delete this expense record?")) return
+
+    setDeleteError("")
+
+    try {
+      await onDeleteExpense(record.id)
+    } catch (caught) {
+      setDeleteError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not delete this expense.",
+      )
+    }
+  }
 
   const categoryNames = useMemo(
     () => new Map(categories.map((category) => [category.id, category.name])),
+
     [categories],
-  );
-  const today = getTodayDate();
-  const todayRecords = records.filter((record) => record.date === today);
-  const todayTotal = todayRecords.reduce((total, record) => total + record.amount, 0);
-  const totalExpenses = records.reduce((total, record) => total + record.amount, 0);
-  const recentMonths = getRecentMonths(today);
+  )
+
+  const today = getTodayDate()
+
+  const todayRecords = records.filter((record) => record.date === today)
+
+  const todayTotal = todayRecords.reduce(
+    (total, record) => total + record.amount,
+    0,
+  )
+
+  const totalExpenses = records.reduce(
+    (total, record) => total + record.amount,
+    0,
+  )
+
+  const recentMonths = getRecentMonths(today)
+
   const monthlyUtilityTotals = recentMonths.map((month) => ({
     ...month,
+
     totals: utilityCategories.map((category) => ({
       ...category,
+
       amount: records
-        .filter((record) => record.categoryId === category.id && record.date.slice(0, 7) === month.key)
+
+        .filter(
+          (record) =>
+            record.categoryId === category.id &&
+            record.date.slice(0, 7) === month.key,
+        )
+
         .reduce((total, record) => total + record.amount, 0),
     })),
-  }));
+  }))
+
   const maxUtilityTotal = Math.max(
-    ...monthlyUtilityTotals.flatMap((month) => month.totals.map((category) => category.amount)),
-  );
-  const hasUtilityRecords = maxUtilityTotal > 0;
+    ...monthlyUtilityTotals.flatMap((month) =>
+      month.totals.map((category) => category.amount),
+    ),
+  )
+
+  const hasUtilityRecords = maxUtilityTotal > 0
+
+  // Prepare a clean expense form, defaulting its category when possible.
 
   function openExpenseDialog() {
-    setForm({ ...createEmptyExpenseForm(), categoryId: categories[0]?.id ?? "" });
-    setError("");
-    setExpenseDialogOpen(true);
+    setForm({
+      ...createEmptyExpenseForm(),
+      categoryId: categories[0]?.id ?? "",
+    })
+
+    setError("")
+
+    setExpenseDialogOpen(true)
   }
 
+  // Validate and save an expense before closing its form.
+
   async function submitExpense(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const amount = Number(form.amount);
-    if (!form.categoryId || !form.date || form.amount === "" || !Number.isFinite(amount) || amount <= 0) {
-      setError("Choose a category, date, and amount greater than zero.");
-      return;
+    event.preventDefault()
+
+    const amount = Number(form.amount)
+
+    if (
+      !form.categoryId ||
+      !form.date ||
+      form.amount === "" ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      setError("Choose a category, date, and amount greater than zero.")
+
+      return
     }
+
     try {
       await onAddExpense({
         categoryId: form.categoryId,
+
         date: form.date,
+
         amount,
+
         note: form.note.trim(),
-      });
-      setForm(createEmptyExpenseForm());
-      setError("");
-      setExpenseDialogOpen(false);
+      })
+
+      setForm(createEmptyExpenseForm())
+
+      setError("")
+
+      setExpenseDialogOpen(false)
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not save expense.");
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Could not save expense.",
+      )
     }
   }
 
+  // Save a new category so it can be selected for future expenses.
+
   async function submitCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = categoryName.trim();
+    event.preventDefault()
+
+    const name = categoryName.trim()
+
     if (!name) {
-      setError("Enter a category name.");
-      return;
+      setError("Enter a category name.")
+
+      return
     }
-    if (categories.some((category) => category.name.toLowerCase() === name.toLowerCase())) {
-      setError("That category already exists.");
-      return;
+
+    if (
+      categories.some(
+        (category) => category.name.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      setError("That category already exists.")
+
+      return
     }
+
     try {
-      await onAddCategory(name);
-      setCategoryName("");
-      setError("");
-      setCategoryDialogOpen(false);
+      await onAddCategory(name)
+
+      setCategoryName("")
+
+      setError("")
+
+      setCategoryDialogOpen(false)
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not save category.");
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Could not save category.",
+      )
     }
   }
 
@@ -165,17 +339,27 @@ export default function Expenses({
       <div className="page-heading">
         <div>
           <h1 className="f-regular">Expenses</h1>
-          <p className="f-regular">Record daily purchases and keep expense categories organized.</p>
+          <p className="f-regular">
+            Record daily purchases and keep expense categories organized.
+          </p>
         </div>
         <div className="page-actions">
           <Button
             variant="outlined"
             startIcon={<CategoryOutlined />}
-            onClick={() => { setCategoryName(""); setError(""); setCategoryDialogOpen(true); }}
+            onClick={() => {
+              setCategoryName("")
+              setError("")
+              setCategoryDialogOpen(true)
+            }}
           >
             Add category
           </Button>
-          <Button variant="contained" startIcon={<AddOutlined />} onClick={openExpenseDialog}>
+          <Button
+            variant="contained"
+            startIcon={<AddOutlined />}
+            onClick={openExpenseDialog}
+          >
             Add expense
           </Button>
         </div>
@@ -183,44 +367,88 @@ export default function Expenses({
 
       <section className="metric-grid expense-summary">
         <article className="metric-card">
-          <div><span className="f-medium">Today's expenses</span><PaymentsOutlined sx={{ fontSize: 18 }} /></div>
+          <div>
+            <span className="f-medium">Today's expenses</span>
+            <PaymentsOutlined sx={{ fontSize: 18 }} />
+          </div>
           <strong className="f-semibold">{currency.format(todayTotal)}</strong>
-          <small className="f-regular">Across {todayRecords.length} expense records</small>
+          <small className="f-regular">
+            Across {todayRecords.length} expense records
+          </small>
         </article>
         <article className="metric-card">
-          <div><span className="f-medium">All recorded expenses</span></div>
-          <strong className="f-semibold">{currency.format(totalExpenses)}</strong>
+          <div>
+            <span className="f-medium">All recorded expenses</span>
+          </div>
+          <strong className="f-semibold">
+            {currency.format(totalExpenses)}
+          </strong>
           <small className="f-regular">{records.length} total records</small>
         </article>
         <article className="metric-card">
-          <div><span className="f-medium">Expense categories</span></div>
+          <div>
+            <span className="f-medium">Expense categories</span>
+          </div>
           <strong className="f-semibold">{categories.length}</strong>
-          <small className="f-regular">Add a category for other purchases</small>
+          <small className="f-regular">
+            Add a category for other purchases
+          </small>
         </article>
       </section>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderColor: "#e5eaf1", borderRadius: 3 }}>
-        <Box sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "flex-start", sm: "center" },
-          justifyContent: "space-between",
-          gap: 1.5,
-          mb: 3,
-        }}>
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, sm: 3 },
+          borderColor: "var(--line)",
+          borderRadius: 3,
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+
+            flexDirection: { xs: "column", sm: "row" },
+
+            alignItems: { xs: "flex-start", sm: "center" },
+
+            justifyContent: "space-between",
+
+            gap: 1.5,
+
+            mb: 3,
+          }}
+        >
           <div>
-            <Typography component="h2" sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+            <Typography
+              component="h2"
+              sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}
+            >
               Monthly utility bill comparison
             </Typography>
             <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
-              Compare recorded water and electricity bills over the last six months.
+              Compare recorded water and electricity bills over the last six
+              months.
             </Typography>
           </div>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
             {utilityCategories.map((category) => (
-              <Box key={category.id} sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-                <Box aria-hidden="true" sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: category.color }} />
-                <Typography sx={{ color: "text.secondary", fontSize: 12 }}>{category.label}</Typography>
+              <Box
+                key={category.id}
+                sx={{ display: "flex", alignItems: "center", gap: 0.75 }}
+              >
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: "50%",
+                    bgcolor: category.color,
+                  }}
+                />
+                <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
+                  {category.label}
+                </Typography>
               </Box>
             ))}
           </Box>
@@ -232,25 +460,49 @@ export default function Expenses({
               aria-label="Monthly comparison of water and electricity bill expenses"
               sx={{
                 display: "grid",
+
                 gridTemplateColumns: "repeat(6, minmax(84px, 1fr))",
+
                 gap: { xs: 1, sm: 2 },
+
                 minWidth: 560,
               }}
             >
               {monthlyUtilityTotals.map((month) => (
-                <Box key={month.key} sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
-                  <Box sx={{
+                <Box
+                  key={month.key}
+                  sx={{
                     display: "flex",
-                    width: "100%",
-                    height: 164,
-                    alignItems: "flex-end",
-                    justifyContent: "center",
+                    flexDirection: "column",
+                    alignItems: "center",
                     gap: 1,
-                    borderBottom: "1px solid #e5eaf1",
-                    backgroundImage: "linear-gradient(to bottom, transparent calc(100% - 1px), #e5eaf1 calc(100% - 1px))",
-                  }}>
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "flex",
+
+                      width: "100%",
+
+                      height: 164,
+
+                      alignItems: "flex-end",
+
+                      justifyContent: "center",
+
+                      gap: 1,
+
+                      borderBottom: "1px solid var(--line)",
+
+                      backgroundImage:
+                        "linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px))",
+                    }}
+                  >
                     {month.totals.map((category) => {
-                      const height = maxUtilityTotal ? (category.amount / maxUtilityTotal) * 136 : 0;
+                      const height = maxUtilityTotal
+                        ? (category.amount / maxUtilityTotal) * 136
+                        : 0
+
                       return (
                         <Box
                           key={category.id}
@@ -258,22 +510,40 @@ export default function Expenses({
                           aria-label={`${month.label} ${category.label}: ${currency.format(category.amount)}`}
                           sx={{
                             width: { xs: 20, sm: 28 },
+
                             height: height ? `${Math.max(height, 3)}px` : "0px",
+
                             minHeight: height ? 3 : 0,
+
                             borderRadius: "4px 4px 0 0",
+
                             bgcolor: category.color,
+
                             transition: "height 180ms ease",
                           }}
                         />
-                      );
+                      )
                     })}
                   </Box>
-                  <Typography sx={{ color: "text.primary", fontSize: 12, fontWeight: 600 }}>
+                  <Typography
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 12,
+                      fontWeight: 600,
+                    }}
+                  >
                     {month.label}
                   </Typography>
                   <Box sx={{ width: "100%", textAlign: "center" }}>
                     {month.totals.map((category) => (
-                      <Typography key={category.id} sx={{ color: "text.secondary", fontSize: 10, lineHeight: 1.6 }}>
+                      <Typography
+                        key={category.id}
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: 10,
+                          lineHeight: 1.6,
+                        }}
+                      >
                         {currency.format(category.amount)}
                       </Typography>
                     ))}
@@ -283,20 +553,38 @@ export default function Expenses({
             </Box>
           </Box>
         ) : (
-          <Typography sx={{ py: 4, color: "text.secondary", fontSize: 13, textAlign: "center" }}>
-            No water or electricity bills recorded yet. Add bills to see their monthly comparison.
+          <Typography
+            sx={{
+              py: 4,
+              color: "text.secondary",
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            No water or electricity bills recorded yet. Add bills to see their
+            monthly comparison.
           </Typography>
         )}
       </Paper>
 
-      <Paper variant="outlined" sx={{ overflow: "hidden", borderColor: "#e5eaf1", borderRadius: 3 }}>
+      <Paper
+        variant="outlined"
+        sx={{ overflow: "hidden", borderColor: "var(--line)", borderRadius: 3 }}
+      >
         <div className="table-title">
           <div>
-            <Typography component="h2" sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+            <Typography
+              component="h2"
+              sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}
+            >
               Expense records
             </Typography>
             <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
-              {isLoading ? "Loading expenses..." : `${records.length} ${records.length === 1 ? "record" : "records"}`}
+              {isLoading
+                ? "Loading expenses..."
+                : `${records.length} ${
+                    records.length === 1 ? "record" : "records"
+                  }`}
             </Typography>
           </div>
         </div>
@@ -308,31 +596,71 @@ export default function Expenses({
                   <TableCell
                     key={heading}
                     align={heading === "Amount" ? "right" : "left"}
-                    sx={{ backgroundColor: "#f8fafc", color: "text.secondary", fontSize: 12, fontWeight: 500 }}
+                    sx={{
+                      backgroundColor: "var(--surface-2)",
+                      color: "text.secondary",
+                      fontSize: 12,
+                      fontWeight: 500,
+                    }}
                   >
                     {heading}
                   </TableCell>
                 ))}
+                <TableCell
+                  align="right"
+                  sx={{ width: 64, backgroundColor: "var(--surface-2)" }}
+                >
+                  <span className="visually-hidden">Actions</span>
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {records.map((record) => (
                 <TableRow key={record.id} hover>
-                  <TableCell sx={{ color: "text.primary", fontSize: 13, whiteSpace: "nowrap" }}>
+                  <TableCell
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {formatDate(record.date)}
                   </TableCell>
                   <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
                     {categoryNames.get(record.categoryId) ?? "Uncategorized"}
                   </TableCell>
-                  <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{record.note || "—"}</TableCell>
-                  <TableCell align="right" sx={{ color: "text.primary", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>
+                  <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
+                    {record.note || "—"}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {currency.format(record.amount)}
+                  </TableCell>
+                  <TableCell align="right">
+                    <IconButton
+                      aria-label="Delete expense record"
+                      color="error"
+                      onClick={() => void deleteExpense(record)}
+                    >
+                      <DeleteOutlined />
+                    </IconButton>
                   </TableCell>
                 </TableRow>
               ))}
               {!isLoading && records.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} align="center" sx={{ py: 6, color: "text.secondary" }}>
+                  <TableCell
+                    colSpan={5}
+                    align="center"
+                    sx={{ py: 6, color: "text.secondary" }}
+                  >
                     No expenses recorded yet. Add an expense to get started.
                   </TableCell>
                 </TableRow>
@@ -340,31 +668,84 @@ export default function Expenses({
             </TableBody>
           </Table>
         </TableContainer>
-        {isLoading && <Typography role="status" sx={{ p: 2, color: "text.secondary", fontSize: 13 }}>Loading expenses...</Typography>}
+        {isLoading && (
+          <Typography
+            role="status"
+            sx={{ p: 2, color: "text.secondary", fontSize: 13 }}
+          >
+            Loading expenses...
+          </Typography>
+        )}
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderColor: "#e5eaf1", borderRadius: 3 }}>
-        <Typography component="h2" sx={{ mb: 1.5, color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, sm: 3 },
+          borderColor: "var(--line)",
+          borderRadius: 3,
+        }}
+      >
+        <Typography
+          component="h2"
+          sx={{ mb: 1.5, color: "text.primary", fontSize: 16, fontWeight: 600 }}
+        >
           Categories
         </Typography>
         <div className="expense-category-list">
-          {categories.map((category) => <Chip key={category.id} label={category.name} variant="outlined" />)}
+          {categories.map((category) => (
+            <Chip
+              key={category.id}
+              label={category.name}
+              variant="outlined"
+              onDelete={() => void deleteCategory(category)}
+              deleteIcon={
+                <DeleteOutlined aria-label={`Delete ${category.name}`} />
+              }
+              sx={{ height: 40, fontSize: 14 }}
+            />
+          ))}
         </div>
+        {deleteError && (
+          <Alert
+            severity="error"
+            onClose={() => setDeleteError("")}
+            sx={{ mt: 2 }}
+          >
+            {deleteError}
+          </Alert>
+        )}
       </Paper>
 
-      <Dialog open={expenseDialogOpen} onClose={() => setExpenseDialogOpen(false)} fullWidth maxWidth="xs">
+      <Dialog
+        open={expenseDialogOpen}
+        onClose={() => setExpenseDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
+      >
         <form onSubmit={submitExpense}>
           <DialogTitle>Add expense</DialogTitle>
-          <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "8px !important" }}>
+          <DialogContent
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              pt: "8px !important",
+            }}
+          >
             <TextField
               select
               required
               label="Category"
               value={form.categoryId}
-              onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, categoryId: event.target.value })
+              }
             >
               {categories.map((category) => (
-                <MenuItem key={category.id} value={category.id}>{category.name}</MenuItem>
+                <MenuItem key={category.id} value={category.id}>
+                  {category.name}
+                </MenuItem>
               ))}
             </TextField>
             <TextField
@@ -372,7 +753,9 @@ export default function Expenses({
               type="date"
               label="Date"
               value={form.date}
-              onChange={(event) => setForm({ ...form, date: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, date: event.target.value })
+              }
               slotProps={{ inputLabel: { shrink: true } }}
             />
             <TextField
@@ -380,26 +763,41 @@ export default function Expenses({
               type="number"
               label="Amount"
               value={form.amount}
-              onChange={(event) => setForm({ ...form, amount: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, amount: event.target.value })
+              }
               slotProps={{ htmlInput: { min: 0.01, step: 0.01 } }}
               helperText="Enter the amount in Philippine pesos."
             />
             <TextField
               label="Note (optional)"
               value={form.note}
-              onChange={(event) => setForm({ ...form, note: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, note: event.target.value })
+              }
               placeholder="e.g. 1 liter for cleaning"
             />
-            {error && <Typography color="error" role="alert" sx={{ fontSize: 13 }}>{error}</Typography>}
+            {error && (
+              <Typography color="error" role="alert" sx={{ fontSize: 13 }}>
+                {error}
+              </Typography>
+            )}
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>
             <Button onClick={() => setExpenseDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained">Save expense</Button>
+            <Button type="submit" variant="contained">
+              Save expense
+            </Button>
           </DialogActions>
         </form>
       </Dialog>
 
-      <Dialog open={categoryDialogOpen} onClose={() => setCategoryDialogOpen(false)} fullWidth maxWidth="xs">
+      <Dialog
+        open={categoryDialogOpen}
+        onClose={() => setCategoryDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
+      >
         <form onSubmit={submitCategory}>
           <DialogTitle>Add expense category</DialogTitle>
           <DialogContent sx={{ pt: "8px !important" }}>
@@ -412,14 +810,24 @@ export default function Expenses({
               onChange={(event) => setCategoryName(event.target.value)}
               helperText={`Existing categories: ${categories.map((category) => category.name).join(", ") || "none"}`}
             />
-            {error && <Typography color="error" role="alert" sx={{ mt: 1, fontSize: 13 }}>{error}</Typography>}
+            {error && (
+              <Typography
+                color="error"
+                role="alert"
+                sx={{ mt: 1, fontSize: 13 }}
+              >
+                {error}
+              </Typography>
+            )}
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>
             <Button onClick={() => setCategoryDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained">Add category</Button>
+            <Button type="submit" variant="contained">
+              Add category
+            </Button>
           </DialogActions>
         </form>
       </Dialog>
     </main>
-  );
+  )
 }

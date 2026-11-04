@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState } from "react"
+
 import {
+  Alert,
+  Button,
   Box,
   Chip,
   InputAdornment,
@@ -14,108 +17,225 @@ import {
   TableRow,
   TextField,
   Typography,
-} from "@mui/material";
-import SearchOutlined from "@mui/icons-material/SearchOutlined";
-import type { SalesRecord } from "../types";
+} from "@mui/material"
 
-type DateFilter = "all" | "today" | "week";
+import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
-const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+import type { SalesRecord } from "../types"
+
+type DateFilter = "all" | "today" | "week"
+
+const currency = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+})
+
+// Format date-only values consistently without local time-zone offsets.
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat("en-PH", {
     month: "short",
+
     day: "numeric",
+
     year: "numeric",
+
     timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
+  }).format(new Date(`${date}T00:00:00Z`))
 }
+
+// Search and filter saved sales, then summarize the matching paid transactions.
 
 export default function SalesHistory({
   records,
+
   today,
+
+  onVoidSale,
+
+  onDeleteSale,
 }: {
-  records: SalesRecord[];
-  today: string;
+  records: SalesRecord[]
+
+  today: string
+
+  onVoidSale: (saleId: string) => Promise<void>
+
+  onDeleteSale: (saleId: string) => Promise<void>
 }) {
-  const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  const [search, setSearch] = useState("")
+
+  const [actionError, setActionError] = useState("")
+
+  // Ask first, then void a sale so it stops counting in totals.
+  async function voidRecord(record: SalesRecord) {
+    if (
+      !window.confirm(
+        `Void the sale to ${record.customer} for ${currency.format(record.amount)}? It will stop counting in your totals, and any containers it took from stock are put back.`,
+      )
+    )
+      return
+
+    setActionError("")
+
+    try {
+      await onVoidSale(record.id)
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not void this sale.",
+      )
+    }
+  }
+
+  // Ask first, then permanently delete a voided sale.
+  async function deleteRecord(record: SalesRecord) {
+    if (
+      !window.confirm(
+        `Permanently delete the voided sale to ${record.customer}? This cannot be undone.`,
+      )
+    )
+      return
+
+    setActionError("")
+
+    try {
+      await onDeleteSale(record.id)
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not delete this sale.",
+      )
+    }
+  }
+
+  const [dateFilter, setDateFilter] = useState<DateFilter>("all")
+
+  // Apply the search text and selected date period to the saved transactions.
 
   const filteredRecords = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    const weekStart = new Date(`${today}T00:00:00Z`);
-    weekStart.setUTCDate(weekStart.getUTCDate() - 6);
-    const firstDayOfWeek = weekStart.toISOString().slice(0, 10);
+    const normalizedSearch = search.trim().toLowerCase()
+
+    const weekStart = new Date(`${today}T00:00:00Z`)
+
+    weekStart.setUTCDate(weekStart.getUTCDate() - 6)
+
+    const firstDayOfWeek = weekStart.toISOString().slice(0, 10)
 
     return records.filter((record) => {
       const matchesSearch =
         !normalizedSearch ||
         record.id.toLowerCase().includes(normalizedSearch) ||
-        record.customer.toLowerCase().includes(normalizedSearch) ||
-        record.paymentMethod.toLowerCase().includes(normalizedSearch);
+        record.customer.toLowerCase().includes(normalizedSearch)
+
       const matchesDate =
         dateFilter === "all" ||
         (dateFilter === "today" && record.date === today) ||
-        (dateFilter === "week" && record.date >= firstDayOfWeek && record.date <= today);
-      return matchesSearch && matchesDate;
-    });
-  }, [records, search, dateFilter, today]);
+        (dateFilter === "week" &&
+          record.date >= firstDayOfWeek &&
+          record.date <= today)
 
-  const paidRecords = filteredRecords.filter((record) => record.status === "Paid");
-  const totalSales = paidRecords.reduce((total, record) => total + record.amount, 0);
-  const totalRefills = paidRecords.reduce((total, record) => total + record.refills, 0);
-  const averageSale = paidRecords.length ? totalSales / paidRecords.length : 0;
+      return matchesSearch && matchesDate
+    })
+  }, [records, search, dateFilter, today])
+
+  const paidRecords = filteredRecords.filter(
+    (record) => record.status === "Paid",
+  )
+
+  const totalSales = paidRecords.reduce(
+    (total, record) => total + record.amount,
+    0,
+  )
+
+  const totalRefills = paidRecords.reduce(
+    (total, record) => total + record.refills,
+    0,
+  )
+
+  const averageSale = paidRecords.length ? totalSales / paidRecords.length : 0
 
   return (
     <main className="page-content">
       <div className="page-heading">
         <div>
           <h1 className="f-regular">Sales History</h1>
-          <p className="f-regular">Review and search recorded customer transactions.</p>
+          <p className="f-regular">
+            Review and search recorded customer transactions.
+          </p>
         </div>
       </div>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
+          gap: 2,
+        }}
+      >
         <article className="metric-card">
-          <div><span className="f-medium">Paid sales</span></div>
+          <div>
+            <span className="f-medium">Paid sales</span>
+          </div>
           <strong className="f-semibold">{currency.format(totalSales)}</strong>
           <small className="f-regular">For the selected date range</small>
         </article>
         <article className="metric-card">
-          <div><span className="f-medium">Paid transactions</span></div>
+          <div>
+            <span className="f-medium">Paid transactions</span>
+          </div>
           <strong className="f-semibold">{paidRecords.length}</strong>
           <small className="f-regular">{totalRefills} refills sold</small>
         </article>
         <article className="metric-card">
-          <div><span className="f-medium">Average sale</span></div>
+          <div>
+            <span className="f-medium">Average sale</span>
+          </div>
           <strong className="f-semibold">{currency.format(averageSale)}</strong>
           <small className="f-regular">Per paid transaction</small>
         </article>
       </Box>
 
-      <Paper variant="outlined" sx={{ overflow: "hidden", borderColor: "#e5eaf1", borderRadius: 3 }}>
-        <Box sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-          justifyContent: "space-between",
-          gap: 2,
-          p: { xs: 2, sm: 3 },
-        }}>
+      <Paper
+        variant="outlined"
+        sx={{ overflow: "hidden", borderColor: "var(--line)", borderRadius: 3 }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+
+            flexDirection: { xs: "column", sm: "row" },
+
+            alignItems: { xs: "stretch", sm: "center" },
+
+            justifyContent: "space-between",
+
+            gap: 2,
+
+            p: { xs: 2, sm: 3 },
+          }}
+        >
           <div>
-            <Typography component="h2" sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}>
+            <Typography
+              component="h2"
+              sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}
+            >
               Transactions
             </Typography>
             <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
-              {filteredRecords.length} {filteredRecords.length === 1 ? "record" : "records"}
+              {filteredRecords.length}{" "}
+              {filteredRecords.length === 1 ? "record" : "records"}
             </Typography>
           </div>
-          <Box sx={{
-            display: "flex",
-            flexDirection: { xs: "column", sm: "row" },
-            gap: 1.5,
-            width: { xs: "100%", sm: "auto" },
-          }}>
+          <Box
+            sx={{
+              display: "flex",
+
+              flexDirection: { xs: "column", sm: "row" },
+
+              gap: 1.5,
+
+              width: { xs: "100%", sm: "auto" },
+            }}
+          >
             <TextField
               size="small"
               placeholder="Search sales..."
@@ -132,10 +252,10 @@ export default function SalesHistory({
                 },
               }}
             />
-            <Select
+            <Select<DateFilter>
               size="small"
               value={dateFilter}
-              onChange={(event) => setDateFilter(event.target.value as DateFilter)}
+              onChange={(event) => setDateFilter(event.target.value)}
               aria-label="Filter sales by date"
               sx={{ minWidth: 150 }}
             >
@@ -146,38 +266,80 @@ export default function SalesHistory({
           </Box>
         </Box>
 
+        {actionError && (
+          <Alert
+            severity="error"
+            onClose={() => setActionError("")}
+            sx={{ mx: 3, mb: 2 }}
+          >
+            {actionError}
+          </Alert>
+        )}
         <TableContainer sx={{ maxHeight: 560 }}>
           <Table stickyHeader aria-label="Sales history">
             <TableHead>
               <TableRow>
-                {["Date", "Customer", "Refills", "Amount", "Status"].map((heading) => (
-                  <TableCell
-                    key={heading}
-                    sx={{
-                      backgroundColor: "#f8fafc",
-                      color: "text.secondary",
-                      fontSize: 12,
-                      fontWeight: 500,
-                      whiteSpace: "nowrap",
-                    }}
-                    align={heading === "Amount" ? "right" : "left"}
-                  >
-                    {heading}
-                  </TableCell>
-                ))}
+                {["Date", "Customer", "Refills", "Amount", "Status", "Action"].map(
+                  (heading) => (
+                    <TableCell
+                      key={heading}
+                      sx={{
+                        backgroundColor: "var(--surface-2)",
+
+                        color: "text.secondary",
+
+                        fontSize: 12,
+
+                        fontWeight: 500,
+
+                        whiteSpace: "nowrap",
+                      }}
+                      align={heading === "Amount" ? "right" : "left"}
+                    >
+                      {heading}
+                    </TableCell>
+                  ),
+                )}
               </TableRow>
             </TableHead>
             <TableBody>
               {filteredRecords.map((record) => (
-                <TableRow key={record.id} hover>
+                <TableRow
+                  key={record.id}
+                  hover
+                  sx={record.status === "Voided" ? { opacity: 0.55 } : undefined}
+                >
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    <Typography sx={{ color: "text.primary", fontSize: 13 }}>{formatDate(record.date)}</Typography>
-                    <Typography sx={{ color: "text.secondary", fontSize: 11 }}>{record.time}</Typography>
+                    <Typography sx={{ color: "text.primary", fontSize: 13 }}>
+                      {formatDate(record.date)}
+                    </Typography>
+                    <Typography sx={{ color: "text.secondary", fontSize: 11 }}>
+                      {record.time}
+                    </Typography>
                   </TableCell>
-                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>{record.customer}</TableCell>
-                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>{record.refills}</TableCell>
-                  <TableCell align="right" sx={{ color: "text.primary", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>
-                    {currency.format(record.amount)}
+                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
+                    {record.customer}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
+                    {record.refills}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <span
+                      style={{
+                        textDecoration:
+                          record.status === "Voided" ? "line-through" : "none",
+                      }}
+                    >
+                      {currency.format(record.amount)}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -187,11 +349,37 @@ export default function SalesHistory({
                       variant={record.status === "Paid" ? "outlined" : "filled"}
                     />
                   </TableCell>
+                  <TableCell>
+                    {record.status === "Paid" && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={() => void voidRecord(record)}
+                      >
+                        Void
+                      </Button>
+                    )}
+                    {record.status === "Voided" && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={() => void deleteRecord(record)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
               {filteredRecords.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 6, color: "text.secondary" }}>
+                  <TableCell
+                    colSpan={6}
+                    align="center"
+                    sx={{ py: 6, color: "text.secondary" }}
+                  >
                     No sales match your search and date filter.
                   </TableCell>
                 </TableRow>
@@ -201,5 +389,5 @@ export default function SalesHistory({
         </TableContainer>
       </Paper>
     </main>
-  );
+  )
 }

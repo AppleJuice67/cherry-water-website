@@ -1,42 +1,34 @@
-import type { OrderItem, SalesRecord } from "../types";
+import type { OrderItem, SalesRecord } from "../types"
+
+import { deleteVoidedSale, listSales, saveSale, voidSale } from "../db/service"
 
 type CreateSaleRequest = {
-  customer: string;
-  paymentMethod: "Cash" | "GCash";
-  items: OrderItem[];
-};
-
-// Load every saved sale so Sales History remains populated after a reload.
-export async function getSalesHistory(signal?: AbortSignal): Promise<SalesRecord[]> {
-  const response = await fetch("/api/sales", { signal });
-
-  if (!response.ok) {
-    throw new Error(`Could not load sales history (HTTP ${response.status}).`);
-  }
-
-  return response.json() as Promise<SalesRecord[]>;
+  customer: string
+  items: OrderItem[]
 }
 
-// Send an order to the API, where standard prices are checked against SQLite.
-export async function createSale(order: CreateSaleRequest): Promise<SalesRecord> {
-  const response = await fetch("/api/sales", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      customer: order.customer,
-      paymentMethod: order.paymentMethod,
-      items: order.items.map(({ id, price, quantity, totalAmount }) => ({
-        productId: id.startsWith("custom-sale:") ? "custom-sale" : id,
-        quantity,
-        ...(id.startsWith("custom-sale:") ? { amount: totalAmount ?? price * quantity } : {}),
-      })),
-    }),
-  });
+// Load saved sales so history remains populated after a reload.
 
-  if (!response.ok) {
-    const body = await response.json() as { error?: string };
-    throw new Error(body.error ?? `Could not save order (HTTP ${response.status}).`);
-  }
+export async function getSalesHistory(
+  _signal?: AbortSignal,
+): Promise<SalesRecord[]> {
+  return listSales()
+}
 
-  return response.json() as Promise<SalesRecord>;
+// Check product prices and save the sale on this device.
+
+export async function createSale(
+  order: CreateSaleRequest,
+): Promise<SalesRecord> {
+  return saveSale(order)
+}
+
+// Void a sale so it no longer counts in totals.
+export async function voidSaleRecord(saleId: string): Promise<SalesRecord> {
+  return voidSale(saleId)
+}
+
+// Permanently delete a sale that was already voided.
+export async function deleteSaleRecord(saleId: string): Promise<void> {
+  return deleteVoidedSale(saleId)
 }

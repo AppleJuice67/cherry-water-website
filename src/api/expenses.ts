@@ -1,51 +1,49 @@
-import type { ExpenseCategory, ExpenseRecord } from "../types";
+import type { ExpenseCategory, ExpenseRecord } from "../types"
+
+import {
+  addExpense,
+  addExpenseCategory,
+  loadExpenses,
+  removeExpense,
+  removeExpenseCategory,
+} from "../db/service"
 
 export type ExpensesData = {
-  categories: ExpenseCategory[];
-  records: ExpenseRecord[];
-};
+  categories: ExpenseCategory[]
 
-async function readError(response: Response, fallback: string) {
-  const body = await response.json() as { error?: string };
-  return body.error ?? `${fallback} (HTTP ${response.status}).`;
+  records: ExpenseRecord[]
 }
 
-export async function getExpenses(signal?: AbortSignal): Promise<ExpensesData> {
-  const response = await fetch("/api/expenses", { signal });
+// Load expense categories and records.
 
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not load expenses"));
-  }
-
-  return response.json() as Promise<ExpensesData>;
+export async function getExpenses(
+  _signal?: AbortSignal,
+): Promise<ExpensesData> {
+  return loadExpenses()
 }
+
+// Save a new expense.
 
 export async function createExpense(
   expense: Omit<ExpenseRecord, "id">,
 ): Promise<ExpenseRecord> {
-  const response = await fetch("/api/expenses", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(expense),
-  });
-
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not save expense"));
-  }
-
-  return response.json() as Promise<ExpenseRecord>;
+  return addExpense(expense)
 }
 
-export async function createExpenseCategory(name: string): Promise<ExpenseCategory> {
-  const response = await fetch("/api/expense-categories", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
-  });
+// Add an expense category.
 
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not save expense category"));
-  }
+export async function createExpenseCategory(
+  name: string,
+): Promise<ExpenseCategory> {
+  return addExpenseCategory(name)
+}
 
-  return response.json() as Promise<ExpenseCategory>;
+// Delete an expense category that has no records.
+export async function deleteExpenseCategory(categoryId: string): Promise<void> {
+  return removeExpenseCategory(categoryId)
+}
+
+// Delete one expense record.
+export async function deleteExpense(expenseId: string): Promise<void> {
+  return removeExpense(expenseId)
 }

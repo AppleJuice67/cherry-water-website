@@ -1,67 +1,62 @@
-import type { InventoryCategory, InventoryItem } from "../types";
+import type { InventoryCategory, InventoryItem } from "../types"
+
+import {
+  addInventoryCategory,
+  addInventoryItem,
+  loadInventory,
+  removeInventoryCategory,
+  removeInventoryItem,
+  setInventoryQuantity,
+} from "../db/service"
 
 export type InventoryData = {
-  categories: InventoryCategory[];
-  items: InventoryItem[];
-};
+  categories: InventoryCategory[]
 
-async function readError(response: Response, fallback: string) {
-  const body = await response.json() as { error?: string };
-  return body.error ?? `${fallback} (HTTP ${response.status}).`;
+  items: InventoryItem[]
 }
 
-// Load inventory records from SQLite so stock counts survive page reloads.
-export async function getInventory(signal?: AbortSignal): Promise<InventoryData> {
-  const response = await fetch("/api/inventory", { signal });
+// Load inventory categories and items.
 
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not load inventory"));
-  }
-
-  return response.json() as Promise<InventoryData>;
+export async function getInventory(
+  _signal?: AbortSignal,
+): Promise<InventoryData> {
+  return loadInventory()
 }
+
+// Add an inventory item.
 
 export async function createInventoryItem(
   item: Omit<InventoryItem, "id">,
 ): Promise<InventoryItem> {
-  const response = await fetch("/api/inventory", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(item),
-  });
-
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not add inventory item"));
-  }
-
-  return response.json() as Promise<InventoryItem>;
+  return addInventoryItem(item)
 }
 
-export async function createInventoryCategory(name: string): Promise<InventoryCategory> {
-  const response = await fetch("/api/inventory-categories", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
-  });
+// Add an inventory category.
 
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not add inventory category"));
-  }
-
-  return response.json() as Promise<InventoryCategory>;
+export async function createInventoryCategory(
+  name: string,
+): Promise<InventoryCategory> {
+  return addInventoryCategory(name)
 }
 
-// Save a quantity change before updating the displayed inventory state.
-export async function updateInventoryQuantity(itemId: string, quantity: number): Promise<InventoryItem> {
-  const response = await fetch(`/api/inventory/${encodeURIComponent(itemId)}/quantity`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ quantity }),
-  });
+// Save a counted stock quantity.
 
-  if (!response.ok) {
-    throw new Error(await readError(response, "Could not save stock quantity"));
-  }
+export async function updateInventoryQuantity(
+  itemId: string,
 
-  return response.json() as Promise<InventoryItem>;
+  quantity: number,
+): Promise<InventoryItem> {
+  return setInventoryQuantity(itemId, quantity)
+}
+
+// Delete an empty inventory category.
+export async function deleteInventoryCategory(
+  categoryId: string,
+): Promise<void> {
+  return removeInventoryCategory(categoryId)
+}
+
+// Delete an inventory item.
+export async function deleteInventoryItem(itemId: string): Promise<void> {
+  return removeInventoryItem(itemId)
 }

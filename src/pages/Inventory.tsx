@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react"
+
 import {
+  Alert,
   Button,
   Chip,
   Dialog,
@@ -7,162 +9,287 @@ import {
   DialogContent,
   DialogTitle,
   MenuItem,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
-} from "@mui/material";
-import AddOutlined from "@mui/icons-material/AddOutlined";
-import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
-import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
-import type { InventoryCategory, InventoryItem } from "../types";
+} from "@mui/material"
+
+import AddOutlined from "@mui/icons-material/AddOutlined"
+
+import CategoryOutlined from "@mui/icons-material/CategoryOutlined"
+
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
+
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined"
+
+import type { InventoryCategory, InventoryItem } from "../types"
 
 type ItemForm = {
-  name: string;
-  categoryId: string;
-  unit: string;
-  quantity: string;
-  minimumStock: string;
-};
+  name: string
+
+  categoryId: string
+
+  unit: string
+
+  quantity: string
+}
 
 const emptyItemForm: ItemForm = {
   name: "",
+
   categoryId: "",
+
   unit: "",
+
   quantity: "",
-  minimumStock: "",
-};
+}
+
+// Turn a stock count into the label and color shown on each item card.
 
 function getStockStatus(item: InventoryItem) {
-  if (item.quantity === null) return { label: "Stock not set", color: "default" as const };
-  if (item.quantity === 0) return { label: "Out of stock", color: "error" as const };
-  if (item.minimumStock !== null && item.quantity <= item.minimumStock) {
-    return { label: "Low stock", color: "warning" as const };
-  }
-  return { label: "In stock", color: "success" as const };
+  if (item.quantity === null) return { label: "Stock not set", tone: "unset" }
+
+  if (item.quantity === 0) return { label: "Out of stock", tone: "out" }
+
+  return { label: "In stock", tone: "ok" }
 }
+
+// Display saved stock and provide forms to add items, categories, and quantities.
 
 export default function Inventory({
   items,
+
   categories,
+
   onAddItem,
+
   onAddCategory,
+
   onUpdateQuantity,
+
+  onDeleteItem,
+
+  onDeleteCategory,
 }: {
-  items: InventoryItem[];
-  categories: InventoryCategory[];
-  onAddItem: (item: Omit<InventoryItem, "id">) => Promise<void>;
-  onAddCategory: (name: string) => Promise<void>;
-  onUpdateQuantity: (itemId: string, quantity: number) => Promise<void>;
+  items: InventoryItem[]
+
+  categories: InventoryCategory[]
+
+  onAddItem: (item: Omit<InventoryItem, "id">) => Promise<void>
+
+  onAddCategory: (name: string) => Promise<void>
+
+  onUpdateQuantity: (itemId: string, quantity: number) => Promise<void>
+
+  onDeleteItem: (itemId: string) => Promise<void>
+
+  onDeleteCategory: (categoryId: string) => Promise<void>
 }) {
-  const [itemDialogOpen, setItemDialogOpen] = useState(false);
-  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
-  const [quantityDialogItem, setQuantityDialogItem] = useState<InventoryItem | null>(null);
-  const [itemForm, setItemForm] = useState<ItemForm>(emptyItemForm);
-  const [categoryName, setCategoryName] = useState("");
-  const [quantityInput, setQuantityInput] = useState("");
-  const [formError, setFormError] = useState("");
+  const [itemDialogOpen, setItemDialogOpen] = useState(false)
+
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+
+  const [quantityDialogItem, setQuantityDialogItem] =
+    useState<InventoryItem | null>(null)
+
+  const [itemForm, setItemForm] = useState<ItemForm>(emptyItemForm)
+
+  const [categoryName, setCategoryName] = useState("")
+
+  const [quantityInput, setQuantityInput] = useState("")
+
+  const [formError, setFormError] = useState("")
+
+  const [deleteError, setDeleteError] = useState("")
+
+  // Ask first, then delete an item and show a message if it fails.
+  async function deleteItem(item: InventoryItem) {
+    if (!window.confirm(`Delete "${item.name}" from inventory?`)) return
+
+    setDeleteError("")
+
+    try {
+      await onDeleteItem(item.id)
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : "Could not delete this item.",
+      )
+    }
+  }
+
+  // Ask first, then delete a category; empty categories only.
+  async function deleteCategory(category: InventoryCategory) {
+    if (!window.confirm(`Delete the category "${category.name}"?`)) return
+
+    setDeleteError("")
+
+    try {
+      await onDeleteCategory(category.id)
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete this category.",
+      )
+    }
+  }
 
   const categoryNames = useMemo(
     () => new Map(categories.map((category) => [category.id, category.name])),
-    [categories],
-  );
-  const stockSetCount = items.filter((item) => item.quantity !== null).length;
-  const lowStockCount = items.filter(
-    (item) =>
-      item.quantity === 0 ||
-      (item.quantity !== null && item.minimumStock !== null && item.quantity <= item.minimumStock),
-  ).length;
 
-  async function submitItem(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = itemForm.name.trim();
-    const unit = itemForm.unit.trim();
-    const quantity = Number(itemForm.quantity);
-    const minimumStock = itemForm.minimumStock === "" ? null : Number(itemForm.minimumStock);
+    [categories],
+  )
+
+  const stockSetCount = items.filter((item) => item.quantity !== null).length
+
+  // Validate and save an inventory item before closing the form.
+
+  async function submitItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const name = itemForm.name.trim()
+
+    const unit = itemForm.unit.trim()
+
+    const quantity = Number(itemForm.quantity)
+
     if (!name || !itemForm.categoryId || !unit) {
-      setFormError("Enter an item name, category, and unit.");
-      return;
+      setFormError("Enter an item name, category, and unit.")
+
+      return
     }
+
     if (
-      (itemForm.quantity !== "" && (!Number.isFinite(quantity) || quantity < 0)) ||
-      (minimumStock !== null && (!Number.isFinite(minimumStock) || minimumStock < 0))
+      itemForm.quantity !== "" &&
+      (!Number.isFinite(quantity) || quantity < 0)
     ) {
-      setFormError("Stock quantities must be zero or greater.");
-      return;
+      setFormError("Stock quantities must be zero or greater.")
+
+      return
     }
+
     try {
       await onAddItem({
         name,
+
         categoryId: itemForm.categoryId,
+
         unit,
+
         quantity: itemForm.quantity === "" ? null : quantity,
-        minimumStock,
-      });
+
+        minimumStock: null,
+      })
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not add inventory item.");
-      return;
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Could not add inventory item.",
+      )
+
+      return
     }
-    setItemForm(emptyItemForm);
-    setFormError("");
-    setItemDialogOpen(false);
+
+    setItemForm(emptyItemForm)
+
+    setFormError("")
+
+    setItemDialogOpen(false)
   }
 
-  async function submitCategory(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalizedName = categoryName.trim();
+  // Create a category after checking that its name is not already in use.
+
+  async function submitCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const normalizedName = categoryName.trim()
+
     if (!normalizedName) {
-      setFormError("Enter a category name.");
-      return;
+      setFormError("Enter a category name.")
+
+      return
     }
-    if (categories.some((category) => category.name.toLowerCase() === normalizedName.toLowerCase())) {
-      setFormError("That category already exists.");
-      return;
+
+    if (
+      categories.some(
+        (category) =>
+          category.name.toLowerCase() === normalizedName.toLowerCase(),
+      )
+    ) {
+      setFormError("That category already exists.")
+
+      return
     }
+
     try {
-      await onAddCategory(normalizedName);
+      await onAddCategory(normalizedName)
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not add inventory category.");
-      return;
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Could not add inventory category.",
+      )
+
+      return
     }
-    setCategoryName("");
-    setFormError("");
-    setCategoryDialogOpen(false);
+
+    setCategoryName("")
+
+    setFormError("")
+
+    setCategoryDialogOpen(false)
   }
 
-  async function saveQuantity(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const quantity = Number(quantityInput);
-    if (!quantityDialogItem || quantityInput === "" || !Number.isFinite(quantity) || quantity < 0) {
-      setFormError("Enter a stock quantity of zero or greater.");
-      return;
+  // Persist a non-negative stock count and keep the dialog open if saving fails.
+
+  async function saveQuantity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const quantity = Number(quantityInput)
+
+    if (
+      !quantityDialogItem ||
+      quantityInput === "" ||
+      !Number.isFinite(quantity) ||
+      quantity < 0
+    ) {
+      setFormError("Enter a stock quantity of zero or greater.")
+
+      return
     }
+
     try {
-      await onUpdateQuantity(quantityDialogItem.id, quantity);
+      await onUpdateQuantity(quantityDialogItem.id, quantity)
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not save stock quantity.");
-      return;
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Could not save stock quantity.",
+      )
+
+      return
     }
-    setQuantityDialogItem(null);
-    setQuantityInput("");
-    setFormError("");
+
+    setQuantityDialogItem(null)
+
+    setQuantityInput("")
+
+    setFormError("")
   }
 
   function openItemDialog() {
-    setFormError("");
-    setItemForm({ ...emptyItemForm, categoryId: categories[0]?.id ?? "" });
-    setItemDialogOpen(true);
+    setFormError("")
+
+    setItemForm({ ...emptyItemForm, categoryId: categories[0]?.id ?? "" })
+
+    setItemDialogOpen(true)
   }
 
   function openCategoryDialog() {
-    setFormError("");
-    setCategoryName("");
-    setCategoryDialogOpen(true);
+    setFormError("")
+
+    setCategoryName("")
+
+    setCategoryDialogOpen(true)
   }
 
   return (
@@ -170,13 +297,23 @@ export default function Inventory({
       <div className="page-heading">
         <div>
           <h1 className="f-regular">Inventory</h1>
-          <p className="f-regular">Track your stock and organize items by category.</p>
+          <p className="f-regular">
+            Track your stock and organize items by category.
+          </p>
         </div>
         <div className="page-actions">
-          <Button variant="outlined" startIcon={<CategoryOutlined />} onClick={openCategoryDialog}>
+          <Button
+            variant="outlined"
+            startIcon={<CategoryOutlined />}
+            onClick={openCategoryDialog}
+          >
             Add category
           </Button>
-          <Button variant="contained" startIcon={<AddOutlined />} onClick={openItemDialog}>
+          <Button
+            variant="contained"
+            startIcon={<AddOutlined />}
+            onClick={openItemDialog}
+          >
             Add item
           </Button>
         </div>
@@ -184,145 +321,201 @@ export default function Inventory({
 
       <section className="metric-grid inventory-summary">
         <article className="metric-card">
-          <div><span className="f-medium">Inventory items</span><Inventory2Outlined sx={{ fontSize: 18 }} /></div>
+          <div>
+            <span className="f-medium">Inventory items</span>
+            <Inventory2Outlined sx={{ fontSize: 18 }} />
+          </div>
           <strong className="f-semibold">{items.length}</strong>
-          <small className="f-regular">Across {categories.length} categories</small>
+          <small className="f-regular">
+            Across {categories.length} categories
+          </small>
         </article>
         <article className="metric-card">
-          <div><span className="f-medium">Stock levels set</span></div>
-          <strong className="f-semibold">{stockSetCount} / {items.length}</strong>
+          <div>
+            <span className="f-medium">Stock levels set</span>
+          </div>
+          <strong className="f-semibold">
+            {stockSetCount} / {items.length}
+          </strong>
           <small className="f-regular">Enter counts to track stock</small>
         </article>
         <article className="metric-card">
-          <div><span className="f-medium">Needs attention</span></div>
-          <strong className="f-semibold">{lowStockCount}</strong>
-          <small className="f-regular">At or below minimum stock</small>
+          <div>
+            <span className="f-medium">Categories</span>
+          </div>
+          <strong className="f-semibold">{categories.length}</strong>
+          <small className="f-regular">Organize items by type</small>
         </article>
       </section>
 
-      <Paper variant="outlined" sx={{ overflow: "hidden", borderColor: "#e5eaf1", borderRadius: 3 }}>
-        <div className="table-title">
-          <div>
-            <Typography component="h2" sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}>
-              Stock items
-            </Typography>
-            <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
-              Inventory starts with stock levels unset until you enter your counts.
-            </Typography>
-          </div>
-        </div>
-        <TableContainer>
-          <Table aria-label="Inventory items">
-            <TableHead>
-              <TableRow>
-                {["Item", "Category", "In stock", "Minimum", "Status", "Action"].map((heading) => (
-                  <TableCell
-                    key={heading}
-                    sx={{ backgroundColor: "#f8fafc", color: "text.secondary", fontSize: 12, fontWeight: 500 }}
-                  >
-                    {heading}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {items.map((item) => {
-                const status = getStockStatus(item);
-                return (
-                  <TableRow key={item.id} hover>
-                    <TableCell sx={{ color: "text.primary", fontSize: 13, fontWeight: 600 }}>{item.name}</TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                      {categoryNames.get(item.categoryId) ?? "Uncategorized"}
-                    </TableCell>
-                    <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
-                      {item.quantity === null ? "Not set" : `${item.quantity} ${item.unit}`}
-                    </TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                      {item.minimumStock === null ? "Not set" : `${item.minimumStock} ${item.unit}`}
-                    </TableCell>
-                    <TableCell><Chip size="small" label={status.label} color={status.color} variant="outlined" /></TableCell>
-                    <TableCell>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => {
-                          setFormError("");
-                          setQuantityInput(item.quantity === null ? "" : String(item.quantity));
-                          setQuantityDialogItem(item);
-                        }}
-                      >
-                        {item.quantity === null ? "Set stock" : "Adjust"}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {items.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 6, color: "text.secondary" }}>
-                    No inventory items yet. Add an item to get started.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Paper>
+      <section className="stock-grid" aria-label="Inventory items">
+        {items.map((item) => {
+          const status = getStockStatus(item)
 
-      <Dialog open={itemDialogOpen} onClose={() => setItemDialogOpen(false)} fullWidth maxWidth="xs">
+          return (
+            <article className="stock-card" key={item.id}>
+              <div className="stock-top">
+                <div>
+                  <h2 className="f-semibold">{item.name}</h2>
+                  <span className="f-regular">
+                    {categoryNames.get(item.categoryId) ?? "Uncategorized"}
+                  </span>
+                </div>
+                <span className={`stock-pill ${status.tone}`}>
+                  {status.label}
+                </span>
+              </div>
+              <div className="stock-count">
+                <strong>{item.quantity === null ? "—" : item.quantity}</strong>
+                <span>{item.unit}</span>
+              </div>
+              <div className="stock-actions">
+                <Button
+                  sx={{ flex: 1 }}
+                  variant="outlined"
+                  onClick={() => {
+                    setFormError("")
+
+                    setQuantityInput(
+                      item.quantity === null ? "" : String(item.quantity),
+                    )
+
+                    setQuantityDialogItem(item)
+                  }}
+                >
+                  {item.quantity === null ? "Set stock" : "Adjust"}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  aria-label={`Delete ${item.name}`}
+                  onClick={() => void deleteItem(item)}
+                  sx={{ minWidth: 48, px: 0 }}
+                >
+                  <DeleteOutlined />
+                </Button>
+              </div>
+            </article>
+          )
+        })}
+        {items.length === 0 && (
+          <p className="empty-state">
+            No inventory items yet. Add an item to get started.
+          </p>
+        )}
+      </section>
+
+      <section className="panel category-panel" aria-label="Categories">
+        <div className="table-title">
+          <h2 className="f-semibold">Categories</h2>
+        </div>
+        <div className="category-chips">
+          {categories.map((category) => {
+            const count = items.filter(
+              (item) => item.categoryId === category.id,
+            ).length
+
+            return (
+              <Chip
+                key={category.id}
+                label={`${category.name} · ${count} ${
+                  count === 1 ? "item" : "items"
+                }`}
+                onDelete={() => void deleteCategory(category)}
+                deleteIcon={
+                  <DeleteOutlined aria-label={`Delete ${category.name}`} />
+                }
+                sx={{ height: 40, fontSize: 14 }}
+              />
+            )
+          })}
+        </div>
+        {deleteError && (
+          <Alert severity="error" onClose={() => setDeleteError("")}>
+            {deleteError}
+          </Alert>
+        )}
+      </section>
+
+      <Dialog
+        open={itemDialogOpen}
+        onClose={() => setItemDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
+      >
         <form onSubmit={submitItem}>
           <DialogTitle>Add inventory item</DialogTitle>
-          <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "8px !important" }}>
+          <DialogContent
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              pt: "8px !important",
+            }}
+          >
             <TextField
               autoFocus
               required
               label="Item name"
               value={itemForm.name}
-              onChange={(event) => setItemForm({ ...itemForm, name: event.target.value })}
+              onChange={(event) =>
+                setItemForm({ ...itemForm, name: event.target.value })
+              }
             />
             <TextField
               select
               required
               label="Category"
               value={itemForm.categoryId}
-              onChange={(event) => setItemForm({ ...itemForm, categoryId: event.target.value })}
+              onChange={(event) =>
+                setItemForm({ ...itemForm, categoryId: event.target.value })
+              }
               helperText="Need a new category? Close this form and choose Add category."
             >
               {categories.map((category) => (
-                <MenuItem key={category.id} value={category.id}>{category.name}</MenuItem>
+                <MenuItem key={category.id} value={category.id}>
+                  {category.name}
+                </MenuItem>
               ))}
             </TextField>
             <TextField
               required
               label="Unit (e.g. pieces, bottles)"
               value={itemForm.unit}
-              onChange={(event) => setItemForm({ ...itemForm, unit: event.target.value })}
+              onChange={(event) =>
+                setItemForm({ ...itemForm, unit: event.target.value })
+              }
             />
             <TextField
               label="Current stock (leave blank if unknown)"
               type="number"
               value={itemForm.quantity}
-              onChange={(event) => setItemForm({ ...itemForm, quantity: event.target.value })}
+              onChange={(event) =>
+                setItemForm({ ...itemForm, quantity: event.target.value })
+              }
               slotProps={{ htmlInput: { min: 0 } }}
             />
-            <TextField
-              label="Minimum stock"
-              type="number"
-              value={itemForm.minimumStock}
-              onChange={(event) => setItemForm({ ...itemForm, minimumStock: event.target.value })}
-              slotProps={{ htmlInput: { min: 0 } }}
-              helperText="Optional. Used to flag items that need restocking."
-            />
-            {formError && <Typography color="error" role="alert" sx={{ fontSize: 13 }}>{formError}</Typography>}
+            {formError && (
+              <Typography color="error" role="alert" sx={{ fontSize: 13 }}>
+                {formError}
+              </Typography>
+            )}
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>
             <Button onClick={() => setItemDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained">Add item</Button>
+            <Button type="submit" variant="contained">
+              Add item
+            </Button>
           </DialogActions>
         </form>
       </Dialog>
 
-      <Dialog open={categoryDialogOpen} onClose={() => setCategoryDialogOpen(false)} fullWidth maxWidth="xs">
+      <Dialog
+        open={categoryDialogOpen}
+        onClose={() => setCategoryDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
+      >
         <form onSubmit={submitCategory}>
           <DialogTitle>Add item category</DialogTitle>
           <DialogContent sx={{ pt: "8px !important" }}>
@@ -335,11 +528,21 @@ export default function Inventory({
               onChange={(event) => setCategoryName(event.target.value)}
               helperText={`Existing categories: ${categories.map((category) => category.name).join(", ") || "none"}`}
             />
-            {formError && <Typography color="error" role="alert" sx={{ mt: 1, fontSize: 13 }}>{formError}</Typography>}
+            {formError && (
+              <Typography
+                color="error"
+                role="alert"
+                sx={{ mt: 1, fontSize: 13 }}
+              >
+                {formError}
+              </Typography>
+            )}
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>
             <Button onClick={() => setCategoryDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained">Add category</Button>
+            <Button type="submit" variant="contained">
+              Add category
+            </Button>
           </DialogActions>
         </form>
       </Dialog>
@@ -351,7 +554,11 @@ export default function Inventory({
         maxWidth="xs"
       >
         <form onSubmit={saveQuantity}>
-          <DialogTitle>{quantityDialogItem?.quantity === null ? "Set stock level" : "Adjust stock"}</DialogTitle>
+          <DialogTitle>
+            {quantityDialogItem?.quantity === null
+              ? "Set stock level"
+              : "Adjust stock"}
+          </DialogTitle>
           <DialogContent sx={{ pt: "8px !important" }}>
             <TextField
               autoFocus
@@ -363,14 +570,24 @@ export default function Inventory({
               onChange={(event) => setQuantityInput(event.target.value)}
               slotProps={{ htmlInput: { min: 0 } }}
             />
-            {formError && <Typography color="error" role="alert" sx={{ mt: 1, fontSize: 13 }}>{formError}</Typography>}
+            {formError && (
+              <Typography
+                color="error"
+                role="alert"
+                sx={{ mt: 1, fontSize: 13 }}
+              >
+                {formError}
+              </Typography>
+            )}
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>
             <Button onClick={() => setQuantityDialogItem(null)}>Cancel</Button>
-            <Button type="submit" variant="contained">Save stock</Button>
+            <Button type="submit" variant="contained">
+              Save stock
+            </Button>
           </DialogActions>
         </form>
       </Dialog>
     </main>
-  );
+  )
 }
