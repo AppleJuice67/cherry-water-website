@@ -21,6 +21,8 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
 
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined"
 
+import { useConfirm } from "../components/ConfirmProvider"
+
 import type { InventoryCategory, InventoryItem } from "../types"
 
 type ItemForm = {
@@ -84,6 +86,8 @@ export default function Inventory({
 
   onDeleteCategory: (categoryId: string) => Promise<void>
 }) {
+  const confirm = useConfirm()
+
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
 
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
@@ -103,7 +107,17 @@ export default function Inventory({
 
   // Ask first, then delete an item and show a message if it fails.
   async function deleteItem(item: InventoryItem) {
-    if (!window.confirm(`Delete "${item.name}" from inventory?`)) return
+    if (
+      !(await confirm({
+        title: "Delete this item?",
+        message:
+          "It will be removed from your inventory. Past sales are not affected.",
+        details: [{ label: "Item", value: item.name }],
+        confirmLabel: "Delete item",
+        tone: "danger",
+      }))
+    )
+      return
 
     setDeleteError("")
 
@@ -118,7 +132,16 @@ export default function Inventory({
 
   // Ask first, then delete a category; empty categories only.
   async function deleteCategory(category: InventoryCategory) {
-    if (!window.confirm(`Delete the category "${category.name}"?`)) return
+    if (
+      !(await confirm({
+        title: "Delete this category?",
+        message: "Only categories with no items can be deleted.",
+        details: [{ label: "Category", value: category.name }],
+        confirmLabel: "Delete category",
+        tone: "danger",
+      }))
+    )
+      return
 
     setDeleteError("")
 

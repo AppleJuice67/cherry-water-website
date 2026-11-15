@@ -15,7 +15,7 @@ export type SalesRecord = {
   customer: string;
   refills: number;
   amount: number;
-  status: "Paid" | "Refunded" | "Voided";
+  status: "Paid" | "Unpaid" | "Refunded" | "Voided";
 };
 
 export type InventoryCategory = {

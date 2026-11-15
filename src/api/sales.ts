@@ -1,10 +1,17 @@
 import type { OrderItem, SalesRecord } from "../types"
 
-import { deleteVoidedSale, listSales, saveSale, voidSale } from "../db/service"
+import {
+  deleteVoidedSale,
+  listSales,
+  markSalePaid,
+  saveSale,
+  voidSale,
+} from "../db/service"
 
 type CreateSaleRequest = {
   customer: string
   items: OrderItem[]
+  paid?: boolean
 }
 
 // Load saved sales so history remains populated after a reload.
@@ -31,4 +38,9 @@ export async function voidSaleRecord(saleId: string): Promise<SalesRecord> {
 // Permanently delete a sale that was already voided.
 export async function deleteSaleRecord(saleId: string): Promise<void> {
   return deleteVoidedSale(saleId)
+}
+
+// Mark an unpaid sale as paid.
+export async function markSalePaidRecord(saleId: string): Promise<SalesRecord> {
+  return markSalePaid(saleId)
 }

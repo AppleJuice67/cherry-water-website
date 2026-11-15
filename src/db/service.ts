@@ -36,6 +36,49 @@ let activeStore: Store | null = null
 
 let readyPromise: Promise<Store> | null = null
 
+// Remember when anything last changed, so we know if a backup is out of date.
+// (Writes to the "meta" table itself are not changes.)
+function trackChanges(store: Store): Store {
+  const touch = () =>
+    store.put("meta", { id: "lastChange", at: new Date().toISOString() } as Row)
+
+  return {
+    getAll: (name) => store.getAll(name),
+
+    get: (name, id) => store.get(name, id),
+
+    async put(name, value) {
+      await store.put(name, value)
+
+      if (name !== "meta") await touch()
+    },
+
+    async putMany(name, values) {
+      await store.putMany(name, values)
+
+      if (name !== "meta") await touch()
+    },
+
+    async putBatch(entries) {
+      await store.putBatch(entries)
+
+      if (entries.some((entry) => entry.name !== "meta")) await touch()
+    },
+
+    async remove(name, id) {
+      await store.remove(name, id)
+
+      if (name !== "meta") await touch()
+    },
+
+    async replaceAll(data) {
+      await store.replaceAll(data)
+
+      await touch()
+    },
+  }
+}
+
 // Use another store, such as an in-memory one for tests.
 
 export function useStore(store: Store | null) {
@@ -59,7 +102,8 @@ function ready(): Promise<Store> {
       await store.replaceAll(freshData())
     }
 
-    return store
+    // Start-up data is saved directly, so a brand-new app has no "changes" yet.
+    return trackChanges(store)
   })()
 
   return readyPromise
@@ -171,6 +215,8 @@ export async function listSales(): Promise<SalesRecord[]> {
 export async function saveSale(order: {
   customer: string
   items: OrderItem[]
+  // false saves the sale as Unpaid, to be marked as paid later.
+  paid?: boolean
 }): Promise<SalesRecord> {
   const store = await ready()
 
@@ -254,7 +300,7 @@ export async function saveSale(order: {
     id: makeId("CW"),
     soldAt: new Date().toISOString(),
     customer,
-    status: "Paid",
+    status: order.paid === false ? "Unpaid" : "Paid",
     totalAmount,
     items,
   }
@@ -290,6 +336,29 @@ export async function saveSale(order: {
   await store.putBatch(writes)
 
   return toSalesRecord(sale)
+}
+
+// Mark an unpaid sale as paid once the customer has paid.
+export async function markSalePaid(saleId: string): Promise<SalesRecord> {
+  const store = await ready()
+
+  const sale = await store.get<StoredSale>("sales", saleId)
+
+  if (!sale) throw new Error("Sale was not found.")
+
+  if (sale.status !== "Unpaid") {
+    throw new Error("Only unpaid sales can be marked as paid.")
+  }
+
+  const paid: StoredSale = {
+    ...sale,
+    status: "Paid",
+    paidAt: new Date().toISOString(),
+  }
+
+  await store.put("sales", paid)
+
+  return toSalesRecord(paid)
 }
 
 // Void a sale and restore any containers it actually deducted from stock.
@@ -768,6 +837,9 @@ export async function importBackup(text: string): Promise<void> {
   }
 
   await store.replaceAll({ ...data, meta: [{ id: "seeded" }] })
+
+  // The data now matches the file we just read, so it counts as backed up.
+  await markBackedUp()
 }
 
 // True when no sale has been recorded yet.
@@ -799,4 +871,82 @@ export async function resetAllData(): Promise<void> {
   const store = await ready()
 
   await store.replaceAll(freshData())
+}
+
+// ---- Backup reminder ----
+
+// The shop closes at 5:30 PM. After that, unsaved changes trigger a reminder.
+const closingHour = 17
+
+const closingMinute = 30
+
+export type BackupStatus = {
+  lastBackupAt: string | null
+  lastChangeAt: string | null
+  hasData: boolean
+  snoozedUntil: string | null
+}
+
+// Read when the last backup and the last change happened.
+export async function getBackupStatus(): Promise<BackupStatus> {
+  const store = await ready()
+
+  const meta = async (id: string) =>
+    (await store.get<Row & { at?: string; until?: string }>("meta", id)) ?? null
+
+  const hasData =
+    (await store.getAll("sales")).length > 0 ||
+    (await store.getAll("expenses")).length > 0
+
+  return {
+    lastBackupAt: (await meta("lastBackup"))?.at ?? null,
+    lastChangeAt: (await meta("lastChange"))?.at ?? null,
+    hasData,
+    snoozedUntil: (await meta("snooze"))?.until ?? null,
+  }
+}
+
+// Decide if the backup reminder should show right now: there are changes that
+// are not backed up, and it is after closing time (or the changes are from an
+// earlier day), and the reminder was not snoozed.
+export function isBackupDue(status: BackupStatus, now: Date = new Date()): boolean {
+  if (!status.hasData || !status.lastChangeAt) return false
+
+  const unsaved = !status.lastBackupAt || status.lastChangeAt > status.lastBackupAt
+
+  if (!unsaved) return false
+
+  if (status.snoozedUntil && now < new Date(status.snoozedUntil)) return false
+
+  const closing = new Date(now)
+
+  closing.setHours(closingHour, closingMinute, 0, 0)
+
+  const startOfToday = new Date(now)
+
+  startOfToday.setHours(0, 0, 0, 0)
+
+  return now >= closing || new Date(status.lastChangeAt) < startOfToday
+}
+
+// Tell the app a backup was just saved, so the reminder goes away.
+export async function markBackedUp(): Promise<void> {
+  const store = await ready()
+
+  await store.put("meta", { id: "lastBackup", at: new Date().toISOString() } as Row)
+
+  await store.remove("meta", "snooze")
+
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("cw-backup-changed"))
+}
+
+// Hide the reminder for a while ("Remind me later").
+export async function snoozeBackupReminder(minutes = 60): Promise<void> {
+  const store = await ready()
+
+  const until = new Date(Date.now() + minutes * 60_000).toISOString()
+
+  await store.put("meta", { id: "snooze", until } as Row)
+
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("cw-backup-changed"))
 }

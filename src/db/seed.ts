@@ -12,9 +12,11 @@ export type StoredProduct = Row & {
 export type StoredSale = Row & {
   soldAt: string
   customer: string
-  status: "Paid" | "Refunded" | "Voided"
+  status: "Paid" | "Unpaid" | "Refunded" | "Voided"
   totalAmount: number
   containersDeducted?: number
+  // When an unpaid sale was marked as paid.
+  paidAt?: string
   items: {
     productId: string
     productName: string

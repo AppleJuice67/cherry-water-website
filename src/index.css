@@ -87,7 +87,7 @@ button { cursor: pointer; }
 .nav-pill:hover { background: var(--surface-2); color: var(--ink); }
 .nav-pill.active { background: var(--ink); color: #fff; font-weight: 600; }
 .topnav-end { display: flex; align-items: center; gap: 14px; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
-.avatar { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--ink); font-size: 12px; font-weight: 700; }
+
 .workspace { min-width: 0; flex: 1; }
 .checkout-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 24px; }
 .customer-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }.customer-strip > span { margin-right: 4px; color: var(--muted); font-size: 13px; }
@@ -150,8 +150,6 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 .stock-count { display: flex; align-items: baseline; gap: 8px; }.stock-count strong { font-family: var(--font-num); font-size: 44px; line-height: 1; }.stock-count span { color: var(--muted); font-size: 14px; }
 .empty-state { grid-column: 1 / -1; padding: 40px 0; color: var(--muted); text-align: center; }
 
-button.avatar { border: 0; cursor: pointer; }
-button.avatar:hover { outline: 2px solid var(--accent); }
 .start-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 10px 28px; background: var(--accent-soft); color: var(--ink); font-size: 14px; }
 .start-banner button { min-height: 40px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 99px; background: #fff; font-weight: 600; }
 
@@ -159,3 +157,13 @@ button.avatar:hover { outline: 2px solid var(--accent); }
 .category-chips { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 24px 24px; }
 .category-panel .MuiAlert-root { margin: 0 24px 24px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chip-button { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.to-be-paid-button { height: 52px; border: 1px solid #d97706; border-radius: var(--radius-ctl); background: #fffbeb; color: #92400e; font-size: 16px; font-weight: 700; cursor: pointer; }
+.to-be-paid-button:disabled { cursor: not-allowed; opacity: 0.45; }
+.backup-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 12px 28px; background: #fef3c7; color: #92400e; font-size: 15px; font-weight: 600; }
+.backup-banner button { min-height: 44px; padding: 0 18px; border: 1px solid #92400e; border-radius: 99px; background: #fff; color: #92400e; font-weight: 700; }
+.backup-banner button.primary { background: #92400e; color: #fff; }
+.backup-error { color: #991b1b; font-weight: 600; }
+.backup-button { position: relative; display: flex; align-items: center; gap: 8px; height: var(--tap); padding: 0 16px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.backup-button:hover { border-color: var(--ink); background: var(--surface-2); }
+.backup-button.due::after { content: ""; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #d97706; }

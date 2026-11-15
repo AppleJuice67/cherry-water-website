@@ -21,6 +21,8 @@ import {
 
 import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
+import { useConfirm } from "../components/ConfirmProvider"
+
 import type { SalesRecord } from "../types"
 
 type DateFilter = "all" | "today" | "week"
@@ -54,6 +56,8 @@ export default function SalesHistory({
   onVoidSale,
 
   onDeleteSale,
+
+  onMarkPaid,
 }: {
   records: SalesRecord[]
 
@@ -62,17 +66,56 @@ export default function SalesHistory({
   onVoidSale: (saleId: string) => Promise<void>
 
   onDeleteSale: (saleId: string) => Promise<void>
+
+  onMarkPaid: (saleId: string) => Promise<void>
 }) {
+  const confirm = useConfirm()
+
   const [search, setSearch] = useState("")
 
   const [actionError, setActionError] = useState("")
 
+  // Mark an unpaid sale as paid once the customer has paid.
+  async function markRecordPaid(record: SalesRecord) {
+    if (
+      !(await confirm({
+        title: "Mark as paid?",
+        message: "Use this when the customer has paid for this order.",
+        details: [
+          { label: "Customer", value: record.customer },
+          { label: "Amount", value: currency.format(record.amount) },
+        ],
+        confirmLabel: "Mark as paid",
+        tone: "success",
+      }))
+    )
+      return
+
+    setActionError("")
+
+    try {
+      await onMarkPaid(record.id)
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not mark this sale paid.",
+      )
+    }
+  }
+
   // Ask first, then void a sale so it stops counting in totals.
   async function voidRecord(record: SalesRecord) {
     if (
-      !window.confirm(
-        `Void the sale to ${record.customer} for ${currency.format(record.amount)}? It will stop counting in your totals, and any containers it took from stock are put back.`,
-      )
+      !(await confirm({
+        title: "Void this sale?",
+        message:
+          "It will stop counting in your totals, and any containers it took from stock will be put back.",
+        details: [
+          { label: "Customer", value: record.customer },
+          { label: "Amount", value: currency.format(record.amount) },
+        ],
+        confirmLabel: "Void sale",
+        tone: "danger",
+      }))
     )
       return
 
@@ -90,9 +133,16 @@ export default function SalesHistory({
   // Ask first, then permanently delete a voided sale.
   async function deleteRecord(record: SalesRecord) {
     if (
-      !window.confirm(
-        `Permanently delete the voided sale to ${record.customer}? This cannot be undone.`,
-      )
+      !(await confirm({
+        title: "Delete this sale permanently?",
+        message: "This cannot be undone.",
+        details: [
+          { label: "Customer", value: record.customer },
+          { label: "Amount", value: currency.format(record.amount) },
+        ],
+        confirmLabel: "Delete",
+        tone: "danger",
+      }))
     )
       return
 
@@ -345,11 +395,26 @@ export default function SalesHistory({
                     <Chip
                       size="small"
                       label={record.status}
-                      color={record.status === "Paid" ? "primary" : "default"}
+                      color={
+                        record.status === "Unpaid"
+                          ? "warning"
+                          : record.status === "Paid"
+                            ? "primary"
+                            : "default"
+                      }
                       variant={record.status === "Paid" ? "outlined" : "filled"}
                     />
                   </TableCell>
                   <TableCell>
+                    {record.status === "Unpaid" && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        onClick={() => void markRecordPaid(record)}
+                      >
+                        Mark as paid
+                      </Button>
+                    )}
                     {record.status === "Paid" && (
                       <Button
                         size="small"

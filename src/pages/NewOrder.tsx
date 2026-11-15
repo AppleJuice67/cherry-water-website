@@ -1,6 +1,13 @@
 import { useMemo, useState, type FormEvent } from "react"
 
-import { Alert, Button, InputAdornment, Snackbar, TextField } from "@mui/material"
+import {
+  Alert,
+  Autocomplete,
+  Button,
+  InputAdornment,
+  Snackbar,
+  TextField,
+} from "@mui/material"
 
 import AddCircleOutline from "@mui/icons-material/AddCircleOutlineOutlined"
 
@@ -40,10 +47,15 @@ const cashShortcuts = [50, 100, 200, 500, 1000]
 
 export default function NewOrder({
   onCompleteOrder,
-  recentCustomers = [],
+  customerNames = [],
 }: {
-  onCompleteOrder: (items: OrderItem[], customer: string) => Promise<void>
-  recentCustomers?: string[]
+  onCompleteOrder: (
+    items: OrderItem[],
+    customer: string,
+    paid: boolean,
+  ) => Promise<void>
+  // Every saved customer, newest first. The newest few appear as one-tap chips.
+  customerNames?: string[]
 }) {
   const [items, setItems] = useState<OrderItem[]>([])
 
@@ -170,7 +182,7 @@ export default function NewOrder({
 
   // Save the order, clearing it only after the save succeeds.
 
-  async function handleCompleteOrder() {
+  async function saveOrder(paid: boolean) {
     setIsSubmitting(true)
 
     setSubmitError("")
@@ -179,14 +191,20 @@ export default function NewOrder({
       const total = subtotal
       const changeDue = change
 
-      await onCompleteOrder(items, customer.trim() || "Walk-in customer")
+      await onCompleteOrder(
+        items,
+        customer.trim() || "Walk-in customer",
+        paid,
+      )
 
       resetOrder()
 
       setCompletedMessage(
-        `Order complete · ₱${total.toFixed(2)}${
-          changeDue > 0 ? ` · Change ₱${changeDue.toFixed(2)}` : ""
-        }`,
+        paid
+          ? `Order complete · ₱${total.toFixed(2)}${
+              changeDue > 0 ? ` · Change ₱${changeDue.toFixed(2)}` : ""
+            }`
+          : `Saved as unpaid · ₱${total.toFixed(2)}. Mark it paid in Sales History when the customer pays.`,
       )
     } catch (error) {
       setSubmitError(
@@ -237,9 +255,10 @@ export default function NewOrder({
         <div className="catalog">
           <div className="customer-strip">
             <span className="f-medium">Customer</span>
-            {["Walk-in customer", ...recentCustomers].map((name) => (
+            {["Walk-in customer", ...customerNames.slice(0, 6)].map((name) => (
               <button
                 key={name}
+                title={name}
                 className={`chip-button f-medium ${customer === name ? "selected" : ""}`}
                 onClick={() => setCustomer(name)}
               >
@@ -440,13 +459,19 @@ export default function NewOrder({
             )}
 
             <div className="customer-field">
-              <TextField
-                fullWidth
+              <Autocomplete
+                freeSolo
                 size="small"
-                label="Customer name (optional)"
-                value={customer}
-                onChange={(event) => setCustomer(event.target.value)}
-                helperText="Leave as Walk-in customer for an unnamed sale."
+                options={["Walk-in customer", ...customerNames]}
+                inputValue={customer}
+                onInputChange={(_event, value) => setCustomer(value)}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Customer name (optional)"
+                    helperText="Type to find a saved customer, or leave as Walk-in customer."
+                  />
+                )}
               />
             </div>
           </div>
@@ -518,12 +543,19 @@ export default function NewOrder({
               <button
                 className="complete-button"
                 disabled={!items.length || cashReceived < subtotal || isSubmitting}
-                onClick={handleCompleteOrder}
+                onClick={() => void saveOrder(true)}
               >
                 <CheckCircleOutline />{" "}
                 {isSubmitting
                   ? "Saving order..."
                   : `Complete order · ₱${subtotal.toFixed(2)}`}
+              </button>
+              <button
+                className="to-be-paid-button"
+                disabled={!items.length || isSubmitting}
+                onClick={() => void saveOrder(false)}
+              >
+                To be paid · ₱{subtotal.toFixed(2)}
               </button>
               {submitError && (
                 <p role="alert" className="form-error">

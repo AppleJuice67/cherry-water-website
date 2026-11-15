@@ -30,6 +30,8 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
 
 import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined"
 
+import { useConfirm } from "../components/ConfirmProvider"
+
 import type { ExpenseCategory, ExpenseRecord } from "../types"
 
 type ExpenseForm = {
@@ -143,6 +145,8 @@ export default function Expenses({
 
   isLoading?: boolean
 }) {
+  const confirm = useConfirm()
+
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false)
 
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
@@ -157,7 +161,16 @@ export default function Expenses({
 
   // Ask first, then delete a category; categories with records are refused.
   async function deleteCategory(category: ExpenseCategory) {
-    if (!window.confirm(`Delete the category "${category.name}"?`)) return
+    if (
+      !(await confirm({
+        title: "Delete this category?",
+        message: "Only categories with no expense records can be deleted.",
+        details: [{ label: "Category", value: category.name }],
+        confirmLabel: "Delete category",
+        tone: "danger",
+      }))
+    )
+      return
 
     setDeleteError("")
 
@@ -174,7 +187,24 @@ export default function Expenses({
 
   // Ask first, then delete one expense record.
   async function deleteExpense(record: ExpenseRecord) {
-    if (!window.confirm("Delete this expense record?")) return
+    if (
+      !(await confirm({
+        title: "Delete this expense?",
+        message:
+          "This removes it from your expense totals. It cannot be undone.",
+        details: [
+          {
+            label: "Category",
+            value: categoryNames.get(record.categoryId) ?? "Other",
+          },
+          { label: "Date", value: record.date },
+          { label: "Amount", value: currency.format(record.amount) },
+        ],
+        confirmLabel: "Delete expense",
+        tone: "danger",
+      }))
+    )
+      return
 
     setDeleteError("")
 

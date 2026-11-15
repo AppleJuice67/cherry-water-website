@@ -10,12 +10,20 @@ import {
   Typography,
 } from "@mui/material"
 
+import { useConfirm } from "./ConfirmProvider"
+
 import {
-  exportBackup,
   importBackup,
   loadSampleData,
   resetAllData,
 } from "../db/service"
+import {
+  canShareBackup,
+  describeBackupTime,
+  downloadBackupFile,
+  shareBackupFile,
+} from "./backupActions"
+import { useBackupDue } from "./useBackupDue"
 
 // Back up, restore, demo, and reset the data stored on this device.
 
@@ -26,6 +34,10 @@ export default function DataDialog({
   open: boolean
   onClose: () => void
 }) {
+  const confirm = useConfirm()
+
+  const { lastBackupAt } = useBackupDue()
+
   const fileInput = useRef<HTMLInputElement>(null)
 
   const [message, setMessage] = useState<{
@@ -52,27 +64,30 @@ export default function DataDialog({
     }
   }
 
-  // Download all data as a single backup file.
-
+  // Save the backup as a file, then show a short message.
   async function downloadBackup() {
     try {
-      const blob = new Blob([await exportBackup()], { type: "application/json" })
-
-      const link = document.createElement("a")
-
-      link.href = URL.createObjectURL(blob)
-
-      link.download = `cherry-water-backup-${new Date().toLocaleDateString("en-CA")}.json`
-
-      link.click()
-
-      URL.revokeObjectURL(link.href)
+      await downloadBackupFile()
 
       setMessage({ kind: "success", text: "Backup file downloaded." })
     } catch (error) {
       setMessage({
         kind: "error",
         text: error instanceof Error ? error.message : "Could not create backup.",
+      })
+    }
+  }
+
+  // Send the backup through the phone's share menu (Drive, Messenger, email...).
+  async function shareBackup() {
+    try {
+      const result = await shareBackupFile()
+
+      if (result === "shared") setMessage({ kind: "success", text: "Backup shared." })
+    } catch (error) {
+      setMessage({
+        kind: "error",
+        text: error instanceof Error ? error.message : "Could not share the backup.",
       })
     }
   }
@@ -86,8 +101,21 @@ export default function DataDialog({
           regularly, and use it to move your data to another device.
         </Typography>
 
-        <Button variant="contained" onClick={downloadBackup}>
-          Download backup
+        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+          Last backup: {describeBackupTime(lastBackupAt)}
+        </Typography>
+
+        {canShareBackup() && (
+          <Button variant="contained" onClick={shareBackup}>
+            Share backup (Drive, Messenger, email)
+          </Button>
+        )}
+
+        <Button
+          variant={canShareBackup() ? "outlined" : "contained"}
+          onClick={downloadBackup}
+        >
+          Download backup file
         </Button>
 
         <Button variant="outlined" onClick={() => fileInput.current?.click()}>
@@ -106,9 +134,13 @@ export default function DataDialog({
             if (!file) return
 
             if (
-              !window.confirm(
-                "Importing replaces all sales, expenses, and stock on this device. Continue?",
-              )
+              !(await confirm({
+                title: "Replace all data?",
+                message:
+                  "Importing replaces all sales, expenses, and stock on this device with what is in the file.",
+                confirmLabel: "Import backup",
+                tone: "warning",
+              }))
             )
               return
 
@@ -121,11 +153,15 @@ export default function DataDialog({
 
         <Button
           variant="outlined"
-          onClick={() => {
+          onClick={async () => {
             if (
-              window.confirm(
-                "Sample data replaces everything on this device. Continue?",
-              )
+              await confirm({
+                title: "Load sample data?",
+                message:
+                  "Sample data replaces everything on this device. Download a backup first if you want to keep your records.",
+                confirmLabel: "Load sample data",
+                tone: "warning",
+              })
             ) {
               void run(loadSampleData, "Sample data loaded.")
             }
@@ -137,11 +173,15 @@ export default function DataDialog({
         <Button
           variant="outlined"
           color="error"
-          onClick={() => {
+          onClick={async () => {
             if (
-              window.confirm(
-                "This erases all sales, expenses, and stock counts on this device. Download a backup first. Continue?",
-              )
+              await confirm({
+                title: "Erase all data?",
+                message:
+                  "This erases all sales, expenses, and stock counts on this device. Download a backup first. It cannot be undone.",
+                confirmLabel: "Erase everything",
+                tone: "danger",
+              })
             ) {
               void run(resetAllData, "All data erased.")
             }

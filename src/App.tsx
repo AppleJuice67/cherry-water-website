@@ -14,6 +14,7 @@ import {
   createSale,
   deleteSaleRecord,
   getSalesHistory,
+  markSalePaidRecord,
   voidSaleRecord,
 } from "./api/sales"
 
@@ -310,8 +311,12 @@ export default function App() {
 
   // Save a completed sale and keep the in-memory history current.
 
-  async function completeOrder(items: OrderItem[], customer: string) {
-    const sale = await createSale({ items, customer })
+  async function completeOrder(
+    items: OrderItem[],
+    customer: string,
+    paid: boolean,
+  ) {
+    const sale = await createSale({ items, customer, paid })
 
     setSalesRecords((current) => [sale, ...current])
   }
@@ -401,6 +406,15 @@ export default function App() {
     )
   }
 
+  // Mark an unpaid sale as paid and show the updated row.
+  async function markSalePaid(saleId: string) {
+    const paid = await markSalePaidRecord(saleId)
+
+    setSalesRecords((current) =>
+      current.map((record) => (record.id === saleId ? paid : record)),
+    )
+  }
+
   // Remove a voided sale from the list after it was deleted from storage.
   async function deleteSale(saleId: string) {
     await deleteSaleRecord(saleId)
@@ -412,16 +426,25 @@ export default function App() {
 
   const currentDate = getLocalDateString()
 
-  // Names of recent customers, newest first, for one-tap selection at checkout.
+  // Every saved customer name, newest first. Names that differ only by capital
+  // letters or extra spaces are treated as the same customer.
+  const customerNames: string[] = []
 
-  const recentCustomers = Array.from(
-    new Set(
-      salesRecords
-        .filter((record) => record.status === "Paid")
-        .map((record) => record.customer)
-        .filter((name) => name !== "Walk-in customer"),
-    ),
-  ).slice(0, 6)
+  const seenNames = new Set<string>()
+
+  for (const record of salesRecords) {
+    if (record.status !== "Paid") continue
+
+    const name = record.customer.trim()
+
+    const key = name.toLowerCase()
+
+    if (!name || key === "walk-in customer" || seenNames.has(key)) continue
+
+    seenNames.add(key)
+
+    customerNames.push(name)
+  }
 
   return (
     <AppLayout page={page} onNavigate={navigateToPage}>
@@ -467,7 +490,7 @@ export default function App() {
         ) : page === "New Order" ? (
           <NewOrder
             onCompleteOrder={completeOrder}
-            recentCustomers={recentCustomers}
+            customerNames={customerNames}
           />
         ) : page === "Sales History" ? (
           isSalesLoading ? (
@@ -496,6 +519,7 @@ export default function App() {
               today={dashboardData?.today ?? currentDate}
               onVoidSale={voidSale}
               onDeleteSale={deleteSale}
+              onMarkPaid={markSalePaid}
             />
           )
         ) : page === "Inventory" ? (

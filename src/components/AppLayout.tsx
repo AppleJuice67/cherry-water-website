@@ -10,13 +10,21 @@ import PointOfSaleOutlined from "@mui/icons-material/PointOfSaleOutlined"
 
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined"
 
+import SaveAltOutlined from "@mui/icons-material/SaveAltOutlined"
+
 import WaterDropOutlined from "@mui/icons-material/WaterDropOutlined"
 
-import { isEmpty, loadSampleData } from "../db/service"
+import {
+  isEmpty,
+  loadSampleData,
+  snoozeBackupReminder,
+} from "../db/service"
 
 import type { Page } from "../types"
 
 import DataDialog from "./DataDialog"
+import { backupNow } from "./backupActions"
+import { useBackupDue } from "./useBackupDue"
 
 const navItems = [
   { label: "Dashboard", icon: AssessmentOutlined },
@@ -40,6 +48,8 @@ function TopNav({
   onNavigate: (page: Page) => void
 }) {
   const [dataOpen, setDataOpen] = useState(false)
+
+  const { due } = useBackupDue()
 
   const currentDate = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
@@ -87,16 +97,60 @@ function TopNav({
       <div className="topnav-end">
         <span className="date">{currentDate}</span>
         <button
-          className="avatar"
+          className={`backup-button ${due ? "due" : ""}`}
           onClick={() => setDataOpen(true)}
-          aria-label="Backup and data"
-          title="Backup & data"
+          aria-label={due ? "Backup and data. A backup is due." : "Backup and data"}
         >
-          MR
+          <SaveAltOutlined sx={{ fontSize: 20 }} />
+          <span>Backup</span>
         </button>
       </div>
       <DataDialog open={dataOpen} onClose={() => setDataOpen(false)} />
     </header>
+  )
+}
+
+// After closing time, remind the cashier to back up if anything changed.
+function BackupBanner() {
+  const { due } = useBackupDue()
+
+  const [error, setError] = useState("")
+
+  if (!due) return null
+
+  return (
+    <div className="backup-banner" role="alert">
+      <span>
+        It&apos;s closing time. Back up today&apos;s sales so they are safe if this device is
+        lost or cleared.
+      </span>
+      <button
+        className="primary"
+        onClick={() =>
+          void backupNow()
+            .then(() => setError(""))
+            .catch((caught: unknown) =>
+              setError(caught instanceof Error ? caught.message : "Backup failed."),
+            )
+        }
+      >
+        Back up now
+      </button>
+      <button
+        onClick={() =>
+          void snoozeBackupReminder(60).catch((caught: unknown) =>
+            setError(
+              caught instanceof Error
+                ? caught.message
+                : "Could not snooze the backup reminder.",
+            ),
+          )
+        }
+      >
+        Remind me in 1 hour
+      </button>
+      {error && <span className="backup-error">{error}</span>}
+    </div>
   )
 }
 
@@ -165,6 +219,7 @@ export default function AppLayout({
     <div className="app-shell">
       <TopNav page={page} onNavigate={onNavigate} />
       <div className="workspace">
+        <BackupBanner />
         <StartBanner />
         {children}
       </div>

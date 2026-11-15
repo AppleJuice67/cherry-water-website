@@ -10,6 +10,7 @@ import "@fontsource/inter-tight/700.css"
 import "@fontsource/space-grotesk/500.css"
 import "@fontsource/space-grotesk/700.css"
 import App from "./App"
+import { ConfirmProvider } from "./components/ConfirmProvider"
 import "./index.css"
 import theme from "./theme"
 
@@ -19,7 +20,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <CssBaseline />
       {/* Share the date adapter so MUI pickers use consistent parsing and formatting. */}
       <LocalizationProvider dateAdapter={AdapterDayjs}>
-        <App />
+        <ConfirmProvider>
+          <App />
+        </ConfirmProvider>
       </LocalizationProvider>
     </ThemeProvider>
   </React.StrictMode>,
