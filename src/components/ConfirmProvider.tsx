@@ -43,9 +43,9 @@ type Confirm = (options: ConfirmOptions) => Promise<boolean>
 const ConfirmContext = createContext<Confirm | null>(null)
 
 const tones = {
-  danger: { background: "#fee2e2", color: "#b91c1c", Icon: DeleteOutline },
-  success: { background: "#dcfce7", color: "#166534", Icon: CheckCircleOutline },
-  warning: { background: "#fef3c7", color: "#92400e", Icon: WarningAmberOutlined },
+  danger: { background: "var(--danger-bg)", color: "var(--danger-text)", Icon: DeleteOutline },
+  success: { background: "var(--ok-bg)", color: "var(--ok-text)", Icon: CheckCircleOutline },
+  warning: { background: "var(--warn-bg)", color: "var(--warn-text)", Icon: WarningAmberOutlined },
 } as const
 
 // Ask for a yes/no answer with a styled dialog: `if (!(await confirm({...}))) return`.
@@ -137,7 +137,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 margin: 0,
                 padding: "12px 16px",
                 borderRadius: 12,
-                background: "#f3f3f0",
+                background: "var(--surface-2)",
                 display: "grid",
                 gap: 8,
               }}
@@ -147,7 +147,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   key={detail.label}
                   style={{ display: "flex", justifyContent: "space-between", gap: 16 }}
                 >
-                  <dt style={{ color: "#5b6275", fontSize: 14 }}>{detail.label}</dt>
+                  <dt style={{ color: "var(--muted)", fontSize: 14 }}>{detail.label}</dt>
                   <dd style={{ margin: 0, fontWeight: 700, textAlign: "right" }}>
                     {detail.value}
                   </dd>
@@ -165,7 +165,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             variant="contained"
             color={confirmColor}
             onClick={() => answer(true)}
-            sx={{ flex: 1, color: "#fff" }}
+            sx={{ flex: 1 }}
           >
             {options?.confirmLabel ?? "Confirm"}
           </Button>

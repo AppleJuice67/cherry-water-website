@@ -23,6 +23,7 @@ import {
 import type { Page } from "../types"
 
 import DataDialog from "./DataDialog"
+import ThemeToggle from "./ThemeToggle"
 import { backupNow } from "./backupActions"
 import { useBackupDue } from "./useBackupDue"
 
@@ -69,7 +70,7 @@ function TopNav({
         aria-label="Go to dashboard"
       >
         <span className="brand-mark">
-          <WaterDropOutlined sx={{ fontSize: 22, color: "#22d3ee" }} />
+          <WaterDropOutlined sx={{ fontSize: 22, color: "var(--brand-mark-icon)" }} />
         </span>
         <span className="brand-name">Cherry Water</span>
       </button>
@@ -95,6 +96,7 @@ function TopNav({
       </nav>
 
       <div className="topnav-end">
+        <ThemeToggle />
         <span className="date">{currentDate}</span>
         <button
           className={`backup-button ${due ? "due" : ""}`}

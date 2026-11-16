@@ -12,6 +12,7 @@ import {
   IconButton,
   MenuItem,
   Paper,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -50,7 +51,7 @@ const currency = new Intl.NumberFormat("en-PH", {
 })
 
 const utilityCategories = [
-  { id: "water-bill", label: "Water bill", color: "#0e7490" },
+  { id: "water-bill", label: "Water bill", color: "#38bdf8" },
 
   { id: "electricity-bill", label: "Electricity bill", color: "#f59e0b" },
 ] as const
@@ -699,12 +700,11 @@ export default function Expenses({
           </Table>
         </TableContainer>
         {isLoading && (
-          <Typography
-            role="status"
-            sx={{ p: 2, color: "text.secondary", fontSize: 13 }}
-          >
-            Loading expenses...
-          </Typography>
+          <Box role="status" sx={{ display: "grid", gap: 1, p: 2 }}>
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} variant="rounded" height={48} />
+            ))}
+          </Box>
         )}
       </Paper>
 

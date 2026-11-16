@@ -1,6 +1,6 @@
 import React from "react"
 import ReactDOM from "react-dom/client"
-import { CssBaseline, ThemeProvider } from "@mui/material"
+import { CssBaseline } from "@mui/material"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import "@fontsource/inter-tight/400.css"
@@ -12,11 +12,11 @@ import "@fontsource/space-grotesk/700.css"
 import App from "./App"
 import { ConfirmProvider } from "./components/ConfirmProvider"
 import "./index.css"
-import theme from "./theme"
+import { ThemeModeProvider } from "./theme/ThemeModeProvider"
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <ThemeProvider theme={theme}>
+    <ThemeModeProvider>
       <CssBaseline />
       {/* Share the date adapter so MUI pickers use consistent parsing and formatting. */}
       <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -24,9 +24,21 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <App />
         </ConfirmProvider>
       </LocalizationProvider>
-    </ThemeProvider>
+    </ThemeModeProvider>
   </React.StrictMode>,
 )
+
+const splash = document.getElementById("splash")
+
+if (splash) {
+  const wait = Math.max(0, 700 - performance.now())
+
+  window.setTimeout(() => {
+    splash.classList.add("hide")
+
+    window.setTimeout(() => splash.remove(), 400)
+  }, wait)
+}
 
 // Ask the browser to keep our data safe from automatic cleanup.
 void navigator.storage?.persist?.()

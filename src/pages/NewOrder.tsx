@@ -27,6 +27,8 @@ import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined"
 
 import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
+import { useCountUp } from "../hooks/useCountUp"
+
 import { products } from "../data/orderData"
 
 import type { OrderItem } from "../types"
@@ -86,6 +88,10 @@ export default function NewOrder({
   const cashReceived = cash ?? subtotal
 
   const change = Math.max(cashReceived - subtotal, 0)
+
+  const shownTotal = useCountUp(subtotal)
+
+  const shownChange = useCountUp(change)
 
   const hasDelivery = items.some((item) => item.id === "delivery")
 
@@ -320,7 +326,7 @@ export default function NewOrder({
                       >
                         <RemoveOutlined />
                       </button>
-                      <b>{inOrder}</b>
+                      <b key={inOrder}>{inOrder}</b>
                       <button
                         aria-label={`Increase ${product.name}`}
                         onClick={() => updateQuantity(product.id, 1)}
@@ -479,7 +485,7 @@ export default function NewOrder({
           <div className="order-footer">
             <div className="total">
               <span className="f-semibold">Total</span>
-              <strong className="f-semibold">₱{subtotal.toFixed(2)}</strong>
+              <strong className="f-semibold">₱{shownTotal.toFixed(2)}</strong>
             </div>
 
             <div className="payment">
@@ -518,7 +524,7 @@ export default function NewOrder({
                 </div>
                 <div className="change">
                   <span className="f-medium">Change</span>
-                  <strong>₱{change.toFixed(2)}</strong>
+                  <strong>₱{shownChange.toFixed(2)}</strong>
                 </div>
               </div>
 

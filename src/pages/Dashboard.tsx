@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react"
 
 import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material"
 
@@ -45,6 +45,12 @@ type ChartDay = {
 function KeptRing({ percent }: { percent: number }) {
   const circumference = 2 * Math.PI * 34
 
+  const [shownPercent, setShownPercent] = useState(0)
+
+  useEffect(() => {
+    setShownPercent(percent)
+  }, [percent])
+
   return (
     <svg
       className="metric-ring"
@@ -60,17 +66,18 @@ function KeptRing({ percent }: { percent: number }) {
         cy="44"
         r="34"
         fill="none"
-        stroke="#22d3ee"
+        stroke="var(--accent)"
         strokeWidth="9"
         strokeLinecap="round"
-        strokeDasharray={`${(circumference * percent) / 100} ${circumference}`}
+        strokeDasharray={`${(circumference * shownPercent) / 100} ${circumference}`}
         transform="rotate(-90 44 44)"
+        style={{ transition: "stroke-dasharray 0.4s ease-out" }}
       />
       <text
         x="44"
         y="50"
         textAnchor="middle"
-        fill="#ffffff"
+        fill="var(--hero-text)"
         fontSize="17"
         fontWeight="700"
         fontFamily="Space Grotesk, sans-serif"
@@ -458,6 +465,7 @@ export default function Dashboard({
                       index === chartSales.length - 1 ? "current" : ""
                     }`}
                     key={label}
+                    style={{ "--i": index } as CSSProperties}
                   >
                     <div className="bar-area">
                       <span

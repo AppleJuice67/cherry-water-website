@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 
+import { Skeleton } from "@mui/material"
+
 import AppLayout from "./components/AppLayout"
 
 import Dashboard from "./pages/Dashboard"
@@ -449,12 +451,21 @@ export default function App() {
   return (
     <AppLayout page={page} onNavigate={navigateToPage}>
       <Suspense
-        fallback={<main className="page-content">Loading page...</main>}
+        fallback={
+          <main className="page-content" role="status">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} variant="rounded" height={48} />
+            ))}
+          </main>
+        }
       >
+        <div key={page} className="page-enter">
         {page === "Dashboard" ? (
           isDashboardLoading ? (
             <main className="page-content" role="status">
-              Loading dashboard data...
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
             </main>
           ) : dashboardError ? (
             <main className="page-content">
@@ -495,7 +506,9 @@ export default function App() {
         ) : page === "Sales History" ? (
           isSalesLoading ? (
             <main className="page-content" role="status">
-              Loading sales history...
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
             </main>
           ) : salesError ? (
             <main className="page-content">
@@ -525,7 +538,9 @@ export default function App() {
         ) : page === "Inventory" ? (
           isInventoryLoading ? (
             <main className="page-content" role="status">
-              Loading inventory...
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
             </main>
           ) : inventoryError ? (
             <main className="page-content">
@@ -581,6 +596,7 @@ export default function App() {
             isLoading={isExpensesLoading}
           />
         )}
+        </div>
       </Suspense>
     </AppLayout>
   )
