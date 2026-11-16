@@ -7,6 +7,8 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material"
 
@@ -24,6 +26,7 @@ import {
   shareBackupFile,
 } from "./backupActions"
 import { useBackupDue } from "./useBackupDue"
+import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider"
 
 // Back up, restore, demo, and reset the data stored on this device.
 
@@ -35,6 +38,8 @@ export default function DataDialog({
   onClose: () => void
 }) {
   const confirm = useConfirm()
+
+  const { mode, setMode } = useThemeMode()
 
   const { lastBackupAt } = useBackupDue()
 
@@ -96,6 +101,32 @@ export default function DataDialog({
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>Backup & data</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div>
+          <Typography sx={{ mb: 1, fontSize: 14, fontWeight: 600 }}>
+            Appearance
+          </Typography>
+          <ToggleButtonGroup
+            exclusive
+            fullWidth
+            value={mode}
+            aria-label="Appearance"
+            onChange={(_event, value: ThemeMode | null) => {
+              if (value) setMode(value)
+            }}
+            sx={{ "& .MuiToggleButton-root": { minHeight: 44 } }}
+          >
+            <ToggleButton value="light" aria-label="Light">
+              Light
+            </ToggleButton>
+            <ToggleButton value="dark" aria-label="Dark">
+              Dark
+            </ToggleButton>
+            <ToggleButton value="auto" aria-label="Auto">
+              Auto
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </div>
+
         <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
           Your sales are saved on this device only. Download a backup
           regularly, and use it to move your data to another device.

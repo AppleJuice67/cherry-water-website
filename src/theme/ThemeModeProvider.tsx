@@ -8,9 +8,12 @@ import {
   type ReactNode,
 } from "react"
 
+import { flushSync } from "react-dom"
+
 import { ThemeProvider } from "@mui/material/styles"
 
 import { buildTheme } from "../theme"
+import { withWave } from "./waveTransition"
 
 export type ThemeMode = "light" | "dark" | "auto"
 
@@ -18,6 +21,7 @@ type ThemeModeContextValue = {
   mode: ThemeMode
   setMode: (mode: ThemeMode) => void
   resolved: "light" | "dark"
+  toggleTheme: () => void
 }
 
 const ThemeModeContext = createContext<ThemeModeContextValue | null>(null)
@@ -69,6 +73,16 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const toggleTheme = useCallback(() => {
+    const next = resolved === "dark" ? "light" : "dark"
+
+    void withWave(() => {
+      document.documentElement.dataset.theme = next
+
+      flushSync(() => setMode(next))
+    })
+  }, [resolved, setMode])
+
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return
 
@@ -93,8 +107,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   }, [resolved])
 
   const value = useMemo(
-    () => ({ mode, setMode, resolved }),
-    [mode, setMode, resolved],
+    () => ({ mode, setMode, resolved, toggleTheme }),
+    [mode, setMode, resolved, toggleTheme],
   )
 
   return (
