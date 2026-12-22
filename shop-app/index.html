@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #f7f7f5; color: #0b1020; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; transition: opacity 0.35s ease; }
+      [data-theme="dark"] #splash { background: #0a0f1e; color: #e8ecf4; }
+      #splash.hide { opacity: 0; pointer-events: none; }
+      .splash-title { font-size: 32px; font-weight: 700; animation: splash-rise 0.6s ease-out both; }
+      .splash-sub { margin-top: -8px; font-size: 14px; color: #5b6275; animation: splash-rise 0.6s ease-out 0.15s both; }
+      [data-theme="dark"] .splash-sub, [data-theme="dark"] .splash-status { color: #9aa6bf; }
+      .splash-status { display: flex; align-items: center; gap: 10px; margin-top: 24px; font-size: 14px; color: #5b6275; animation: splash-rise 0.6s ease-out 0.3s both; }
+      .splash-dots { display: inline-flex; gap: 4px; }
+      .splash-dots i { width: 6px; height: 6px; border-radius: 50%; background: #22d3ee; animation: splash-dots 1.2s infinite; }
+      .splash-dots i:nth-child(2) { animation-delay: 0.2s; }
+      .splash-dots i:nth-child(3) { animation-delay: 0.4s; }
+      .splash-fill { animation: splash-fill 2.4s ease-out infinite alternate; }
+      .splash-wave { animation: splash-wave 1.2s linear infinite; }
+      @keyframes splash-fill { from { transform: translateY(18px); } to { transform: translateY(7px); } }
+      @keyframes splash-wave { from { transform: translateX(0); } to { transform: translateX(-12px); } }
+      @keyframes splash-dots { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+      @keyframes splash-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .splash-fill, .splash-wave, .splash-dots i, .splash-title, .splash-sub, .splash-status { animation: none; } }
+    </style>
+    <script>
+      try {
+        const storedMode = localStorage.getItem("cw-theme")
+        const mode =
+          storedMode === "light" || storedMode === "dark" ? storedMode : "auto"
+        const dark =
+          mode === "dark" ||
+          (mode === "auto" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.dataset.theme = dark ? "dark" : "light"
+      } catch {
+        document.documentElement.dataset.theme = "light"
+      }
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Cherry Water" />
+    <meta name="description" content="Point of sale and bookkeeping for a water refilling station. Works offline, installs like an app." />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Cherry Water Management System</title>
+  </head>
+  <body>
+    <div id="splash" role="status" aria-label="Loading Cherry Water">
+      <svg width="150" height="150" viewBox="0 0 24 24" aria-hidden="true">
+        <defs>
+          <clipPath id="splash-drop"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></clipPath>
+        </defs>
+        <g clip-path="url(#splash-drop)">
+          <g class="splash-fill">
+            <path class="splash-wave" d="M-12 0q3-2 6 0t6 0 6 0 6 0 6 0 6 0 6 0 6 0 6 0V30H-12z" fill="#22d3ee"/>
+          </g>
+        </g>
+        <path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z" fill="none" stroke="#22d3ee" stroke-width=".7" stroke-linejoin="round"/>
+      </svg>
+      <div class="splash-title">Cherry Water</div>
+      <div class="splash-sub">Management System</div>
+      <div class="splash-status">Getting your station ready<span class="splash-dots"><i></i><i></i><i></i></span></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

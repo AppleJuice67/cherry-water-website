@@ -1,6 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Open+Sans:wght@400;500;600&display=swap');
 @import 'tailwindcss';
 
+/* The shop app in /shop-app is a separate project with its own styles. */
+@source not "../shop-app";
+
 @theme inline {
   --color-navy: #003566;
   --color-navy-light: #004e8c;
