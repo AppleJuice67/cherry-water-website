@@ -22,6 +22,7 @@ import {
 
 import type { Page } from "../types"
 
+import { useConfirm } from "./ConfirmProvider"
 import DataDialog from "./DataDialog"
 import ThemeToggle from "./ThemeToggle"
 import { backupNow } from "./backupActions"
@@ -112,19 +113,20 @@ function TopNav({
   )
 }
 
-// After closing time, remind the cashier to back up if anything changed.
+// Remind the cashier to back up at closing time, or later if that was missed.
 function BackupBanner() {
-  const { due } = useBackupDue()
+  const { reminder } = useBackupDue()
 
   const [error, setError] = useState("")
 
-  if (!due) return null
+  if (!reminder) return null
 
   return (
     <div className="backup-banner" role="alert">
       <span>
-        It&apos;s closing time. Back up today&apos;s sales so they are safe if this device is
-        lost or cleared.
+        {reminder === "closing"
+          ? "It's closing time. Back up today's sales so they are safe if this device is lost or cleared."
+          : "Your latest records are not backed up yet. Back up now so they are safe if this device is lost or cleared."}
       </span>
       <button
         className="primary"
@@ -159,7 +161,38 @@ function BackupBanner() {
 // Offer sample data on a brand-new, empty copy of the app.
 
 function StartBanner() {
+  const confirm = useConfirm()
+
   const [visible, setVisible] = useState(false)
+
+  const [error, setError] = useState("")
+
+  // The banner can still be open after the first records were entered, so check
+  // again and ask before replacing anything real.
+  async function loadSample() {
+    setError("")
+
+    try {
+      if (
+        !(await isEmpty()) &&
+        !(await confirm({
+          title: "Replace your records?",
+          message:
+            "You have already entered some records. Sample data replaces everything on this device and cannot be undone.",
+          confirmLabel: "Load sample data",
+          cancelLabel: "Keep my records",
+          tone: "warning",
+        }))
+      )
+        return
+
+      await loadSampleData()
+
+      window.location.reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not load sample data.")
+    }
+  }
 
   useEffect(() => {
     let dismissed = false
@@ -180,11 +213,7 @@ function StartBanner() {
   return (
     <div className="start-banner" role="status">
       <span>New here? Load sample data to explore, or start recording sales.</span>
-      <button
-        onClick={() => void loadSampleData().then(() => window.location.reload())}
-      >
-        Load sample data
-      </button>
+      <button onClick={() => void loadSample()}>Load sample data</button>
       <button
         onClick={() => {
           try {
@@ -198,6 +227,7 @@ function StartBanner() {
       >
         Dismiss
       </button>
+      {error && <span className="backup-error">{error}</span>}
     </div>
   )
 }

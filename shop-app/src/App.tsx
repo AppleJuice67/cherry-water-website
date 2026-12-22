@@ -37,6 +37,10 @@ import {
   updateInventoryQuantity as saveInventoryQuantity,
 } from "./api/inventory"
 
+import { getCustomerNames } from "./data/salesSummaries"
+
+import { useToday } from "./hooks/useToday"
+
 import type {
   ExpenseCategory,
   ExpenseRecord,
@@ -79,28 +83,16 @@ function getPageFromHash(): Page {
   )
 }
 
-// Format local calendar dates the same way as the date input and API.
-
-function getLocalDateString() {
-  const localDate = new Date()
-
-  return [
-    localDate.getFullYear(),
-
-    String(localDate.getMonth() + 1).padStart(2, "0"),
-
-    String(localDate.getDate()).padStart(2, "0"),
-  ].join("-")
-}
-
 export default function App() {
+  const today = useToday()
+
   const [page, setPage] = useState<Page>(getPageFromHash)
 
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
 
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>("today")
 
-  const [dashboardDate, setDashboardDate] = useState(getLocalDateString)
+  const [dashboardDate, setDashboardDate] = useState(today)
 
   const [dashboardError, setDashboardError] = useState("")
 
@@ -179,7 +171,13 @@ export default function App() {
     window.location.hash = nextHash
   }
 
-  // Load dashboard summaries again whenever the selected period or date changes.
+  // When a new day starts, move the "today" dashboard to the new date.
+
+  useEffect(() => {
+    if (dashboardRange === "today") setDashboardDate(today)
+  }, [today, dashboardRange])
+
+  // Load dashboard summaries again whenever the selected period, the date, or the day changes.
 
   useEffect(() => {
     if (page !== "Dashboard") return
@@ -192,7 +190,10 @@ export default function App() {
 
     getDashboardData(dashboardRange, dashboardDate, controller.signal)
 
-      .then(setDashboardData)
+      .then((data) => {
+        // Ignore an answer for a period that is no longer selected.
+        if (!controller.signal.aborted) setDashboardData(data)
+      })
 
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
@@ -209,7 +210,7 @@ export default function App() {
       })
 
     return () => controller.abort()
-  }, [page, dashboardLoadAttempt, dashboardRange, dashboardDate])
+  }, [page, dashboardLoadAttempt, dashboardRange, dashboardDate, today])
 
   // Load the full saved transaction list when Sales History becomes active.
 
@@ -426,28 +427,6 @@ export default function App() {
     )
   }
 
-  const currentDate = getLocalDateString()
-
-  // Every saved customer name, newest first. Names that differ only by capital
-  // letters or extra spaces are treated as the same customer.
-  const customerNames: string[] = []
-
-  const seenNames = new Set<string>()
-
-  for (const record of salesRecords) {
-    if (record.status !== "Paid") continue
-
-    const name = record.customer.trim()
-
-    const key = name.toLowerCase()
-
-    if (!name || key === "walk-in customer" || seenNames.has(key)) continue
-
-    seenNames.add(key)
-
-    customerNames.push(name)
-  }
-
   return (
     <AppLayout page={page} onNavigate={navigateToPage}>
       <Suspense
@@ -501,7 +480,7 @@ export default function App() {
         ) : page === "New Order" ? (
           <NewOrder
             onCompleteOrder={completeOrder}
-            customerNames={customerNames}
+            customerNames={getCustomerNames(salesRecords)}
           />
         ) : page === "Sales History" ? (
           isSalesLoading ? (
@@ -529,7 +508,7 @@ export default function App() {
           ) : (
             <SalesHistory
               records={salesRecords}
-              today={dashboardData?.today ?? currentDate}
+              today={today}
               onVoidSale={voidSale}
               onDeleteSale={deleteSale}
               onMarkPaid={markSalePaid}

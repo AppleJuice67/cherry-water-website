@@ -40,7 +40,11 @@ npm install
 npm run dev        # http://localhost:8443
 npm run build      # production build in dist/
 npm run preview    # try the production build, including offline mode
+npm test           # check the sales, stock, and backup rules
+npm run typecheck  # check the TypeScript types
 ```
+
+Run these inside the `shop-app` folder.
 
 ## Install it as an app
 
@@ -84,7 +88,7 @@ Then open the app, click **Backup** → **Import backup**, and select the file.
 ## Deploy to Vercel
 
 1. Push the project to GitHub (the `.gitignore` skips `node_modules`, `dist`, and database files). Commit `package-lock.json`.
-2. In Vercel choose **Add New → Project**, import the repository, and keep the defaults (Vite, `npm run build`, `dist`).
+2. In Vercel choose **Add New → Project**, import the repository, set **Root Directory** to `shop-app`, and keep the other defaults (Vite, `npm run build`, `dist`).
 3. Use the **production address** for real use and for installing the app. Visitors each get their own private, empty copy of the data.
 
 ## Project layout
@@ -97,7 +101,8 @@ src/
   components/   top navigation, dialogs, backup and install helpers
   theme/        light/dark mode and the wave transition
   index.css     CSS variables and layout
-public/         manifest, icons, service worker (sw.js)
+  sw.js         offline support; the build adds the file list and publishes it as /sw.js
+public/         manifest and icons
 scripts/        one-time export of the old SQLite database
 ```
 

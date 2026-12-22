@@ -121,7 +121,8 @@ function freshData() {
   }
 }
 
-// Make a unique id even on pages that are not served over HTTPS.
+// Make a unique id even on pages that are not served over HTTPS. The whole id is
+// kept: saving a sale whose id already exists would replace the older sale.
 
 function makeId(prefix: string): string {
   const unique =
@@ -129,7 +130,7 @@ function makeId(prefix: string): string {
       ? crypto.randomUUID()
       : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
 
-  return `${prefix}-${unique.slice(0, 8).toUpperCase()}`
+  return `${prefix}-${unique.toUpperCase()}`
 }
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
@@ -361,7 +362,7 @@ export async function markSalePaid(saleId: string): Promise<SalesRecord> {
   return toSalesRecord(paid)
 }
 
-// Void a sale and restore any containers it actually deducted from stock.
+// Void a paid or unpaid sale and restore any containers it actually deducted from stock.
 export async function voidSale(saleId: string): Promise<SalesRecord> {
   const store = await ready()
 
@@ -371,8 +372,8 @@ export async function voidSale(saleId: string): Promise<SalesRecord> {
 
   if (sale.status === "Voided") throw new Error("This sale is already voided.")
 
-  if (sale.status !== "Paid") {
-    throw new Error("Only paid sales can be voided.")
+  if (sale.status !== "Paid" && sale.status !== "Unpaid") {
+    throw new Error("Only paid or unpaid sales can be voided.")
   }
 
   const voided: StoredSale = { ...sale, status: "Voided" }
@@ -842,12 +843,29 @@ export async function importBackup(text: string): Promise<void> {
   await markBackedUp()
 }
 
-// True when no sale has been recorded yet.
+// True when nothing has been entered yet, so replacing the data loses nothing.
 
 export async function isEmpty(): Promise<boolean> {
   const store = await ready()
 
-  return (await store.getAll("sales")).length === 0
+  const items = await store.getAll<StoredInventoryItem>("inventoryItems")
+
+  if (items.some((item) => item.quantity !== null)) return false
+
+  for (const name of ["sales", "expenses"] as const) {
+    if ((await store.getAll(name)).length > 0) return false
+  }
+
+  // Items and categories that were added or deleted count as entered data too.
+  const starting = freshData()
+
+  for (const name of ["inventoryItems", "inventoryCategories", "expenseCategories"] as const) {
+    const ids = (rows: Row[]) => rows.map((row) => row.id).sort().join("\n")
+
+    if (ids(await store.getAll(name)) !== ids(starting[name])) return false
+  }
+
+  return true
 }
 
 // Replace everything with made-up demo sales, bills, and stock counts.
@@ -906,17 +924,23 @@ export async function getBackupStatus(): Promise<BackupStatus> {
   }
 }
 
-// Decide if the backup reminder should show right now: there are changes that
-// are not backed up, and it is after closing time (or the changes are from an
-// earlier day), and the reminder was not snoozed.
-export function isBackupDue(status: BackupStatus, now: Date = new Date()): boolean {
-  if (!status.hasData || !status.lastChangeAt) return false
+// Why the backup reminder is showing, or null when it should stay hidden.
+export type BackupReminder = "closing" | "overdue" | null
+
+// Decide if the backup reminder should show right now. There must be changes that
+// are not backed up, and the reminder must not be snoozed. Then it shows after
+// closing time ("closing"), or when the changes are from an earlier day ("overdue").
+export function backupReminder(
+  status: BackupStatus,
+  now: Date = new Date(),
+): BackupReminder {
+  if (!status.hasData || !status.lastChangeAt) return null
 
   const unsaved = !status.lastBackupAt || status.lastChangeAt > status.lastBackupAt
 
-  if (!unsaved) return false
+  if (!unsaved) return null
 
-  if (status.snoozedUntil && now < new Date(status.snoozedUntil)) return false
+  if (status.snoozedUntil && now < new Date(status.snoozedUntil)) return null
 
   const closing = new Date(now)
 
@@ -926,7 +950,9 @@ export function isBackupDue(status: BackupStatus, now: Date = new Date()): boole
 
   startOfToday.setHours(0, 0, 0, 0)
 
-  return now >= closing || new Date(status.lastChangeAt) < startOfToday
+  if (new Date(status.lastChangeAt) < startOfToday) return "overdue"
+
+  return now >= closing ? "closing" : null
 }
 
 // Tell the app a backup was just saved, so the reminder goes away.

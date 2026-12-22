@@ -102,18 +102,22 @@ export default function SalesHistory({
     }
   }
 
-  // Ask first, then void a sale so it stops counting in totals.
+  // Ask first, then void a paid or unpaid sale so it stops counting in totals.
   async function voidRecord(record: SalesRecord) {
+    const unpaid = record.status === "Unpaid"
+
     if (
       !(await confirm({
-        title: "Void this sale?",
-        message:
-          "It will stop counting in your totals, and any containers it took from stock will be put back.",
+        title: unpaid ? "Void this unpaid order?" : "Void this sale?",
+        message: unpaid
+          ? "The customer will no longer owe this amount, and any containers it took from stock will be put back."
+          : "It will stop counting in your totals, and any containers it took from stock will be put back.",
         details: [
           { label: "Customer", value: record.customer },
           { label: "Amount", value: currency.format(record.amount) },
         ],
-        confirmLabel: "Void sale",
+        confirmLabel: unpaid ? "Void order" : "Void sale",
+        cancelLabel: "Keep it",
         tone: "danger",
       }))
     )
@@ -406,35 +410,38 @@ export default function SalesHistory({
                     />
                   </TableCell>
                   <TableCell>
-                    {record.status === "Unpaid" && (
-                      <Button
-                        size="small"
-                        variant="contained"
-                        onClick={() => void markRecordPaid(record)}
-                      >
-                        Mark as paid
-                      </Button>
-                    )}
-                    {record.status === "Paid" && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="error"
-                        onClick={() => void voidRecord(record)}
-                      >
-                        Void
-                      </Button>
-                    )}
-                    {record.status === "Voided" && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="error"
-                        onClick={() => void deleteRecord(record)}
-                      >
-                        Delete
-                      </Button>
-                    )}
+                    <Box sx={{ display: "flex", gap: 1 }}>
+                      {record.status === "Unpaid" && (
+                        <Button
+                          size="small"
+                          variant="contained"
+                          sx={{ whiteSpace: "nowrap" }}
+                          onClick={() => void markRecordPaid(record)}
+                        >
+                          Mark as paid
+                        </Button>
+                      )}
+                      {(record.status === "Paid" || record.status === "Unpaid") && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="error"
+                          onClick={() => void voidRecord(record)}
+                        >
+                          Void
+                        </Button>
+                      )}
+                      {record.status === "Voided" && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="error"
+                          onClick={() => void deleteRecord(record)}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </Box>
                   </TableCell>
                 </TableRow>
               ))}

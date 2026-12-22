@@ -14,6 +14,8 @@ import type { DashboardRange } from "../api/dashboard"
 
 import { metrics } from "../data/dashboardData"
 
+import { getMonthlySales, getWeeklySales } from "../data/salesSummaries"
+
 import type { ExpenseRow, SalesRecord } from "../types"
 
 const DatePicker = lazy(() =>
@@ -34,11 +36,6 @@ const wholeCurrency = new Intl.NumberFormat("en-PH", {
 
   maximumFractionDigits: 0,
 })
-
-type ChartDay = {
-  amount: number
-  label: string
-}
 
 // Ring showing how much of the period's sales is kept after expenses.
 
@@ -86,76 +83,6 @@ function KeptRing({ percent }: { percent: number }) {
       </text>
     </svg>
   )
-}
-
-// Group paid sales by month for the all-time chart.
-
-function getMonthlySales(records: SalesRecord[], today: string): ChartDay[] {
-  const monthlyTotals = new Map<string, number>()
-
-  for (const record of records) {
-    const month = record.date.slice(0, 7)
-
-    monthlyTotals.set(month, (monthlyTotals.get(month) ?? 0) + record.amount)
-  }
-
-  const firstSaleDate = records.reduce(
-    (earliest, record) => (record.date < earliest ? record.date : earliest),
-
-    today,
-  )
-
-  const month = new Date(`${firstSaleDate.slice(0, 7)}-01T00:00:00Z`)
-
-  const lastMonth = new Date(`${today.slice(0, 7)}-01-01T00:00:00Z`)
-
-  const monthlySales: ChartDay[] = []
-
-  while (month <= lastMonth) {
-    const key = month.toISOString().slice(0, 7)
-
-    monthlySales.push({
-      amount: monthlyTotals.get(key) ?? 0,
-
-      label: new Intl.DateTimeFormat("en", {
-        month: "short",
-
-        year: "2-digit",
-
-        timeZone: "UTC",
-      }).format(month),
-    })
-
-    month.setUTCMonth(month.getUTCMonth() + 1)
-  }
-
-  return monthlySales
-}
-
-// Build one chart bar per date in the seven-day dashboard period.
-
-function getWeeklySales(records: SalesRecord[], today: string): ChartDay[] {
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(`${today}T00:00:00Z`)
-
-    date.setUTCDate(date.getUTCDate() - (6 - index))
-
-    const dateKey = date.toISOString().slice(0, 10)
-
-    return {
-      amount: records
-
-        .filter((record) => record.date === dateKey)
-
-        .reduce((total, record) => total + record.amount, 0),
-
-      label:
-        new Intl.DateTimeFormat("en", {
-          weekday: "short",
-          timeZone: "UTC",
-        }).format(date) + ` ${date.getUTCDate()}`,
-    }
-  })
 }
 
 // Show period-filtered sales, expense summaries, and shortcuts to other workflows.

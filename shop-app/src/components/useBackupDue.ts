@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react"
 
-import { getBackupStatus, isBackupDue } from "../db/service"
+import { backupReminder, getBackupStatus, type BackupReminder } from "../db/service"
 
-// Tell a screen whether the backup reminder is due, rechecking every minute and
-// right after a backup is made or snoozed.
+// Tell a screen whether the backup reminder is due and why, rechecking every minute
+// and right after a backup is made or snoozed.
 export function useBackupDue() {
-  const [state, setState] = useState<{ due: boolean; lastBackupAt: string | null }>({
-    due: false,
-    lastBackupAt: null,
-  })
+  const [state, setState] = useState<{
+    reminder: BackupReminder
+    lastBackupAt: string | null
+  }>({ reminder: null, lastBackupAt: null })
 
   useEffect(() => {
     let active = true
@@ -17,7 +17,9 @@ export function useBackupDue() {
       try {
         const status = await getBackupStatus()
 
-        if (active) setState({ due: isBackupDue(status), lastBackupAt: status.lastBackupAt })
+        if (active) {
+          setState({ reminder: backupReminder(status), lastBackupAt: status.lastBackupAt })
+        }
       } catch {
         // If storage is unavailable there is nothing to remind about.
       }
@@ -42,5 +44,5 @@ export function useBackupDue() {
     }
   }, [])
 
-  return state
+  return { ...state, due: state.reminder !== null }
 }
