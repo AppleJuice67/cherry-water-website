@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useMemo, useState, type FormEvent, type ReactNode } from "react"
 
 import {
   Alert,
@@ -22,6 +22,10 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined"
 
 import { useConfirm } from "../components/ConfirmProvider"
+
+import CountUp from "../components/CountUp"
+
+import { useSettled } from "../motion/useMotion"
 
 import type { InventoryCategory, InventoryItem } from "../types"
 
@@ -53,6 +57,14 @@ function getStockStatus(item: InventoryItem) {
   if (item.quantity === 0) return { label: "Out of stock", tone: "out" }
 
   return { label: "In stock", tone: "ok" }
+}
+
+// An item that is added while the page is open slides in. The rest are simply there.
+
+function StockCard({ isNew, children }: { isNew: boolean; children: ReactNode }) {
+  const [slideIn] = useState(isNew)
+
+  return <article className={`stock-card ${slideIn ? "is-new" : ""}`}>{children}</article>
 }
 
 // Display saved stock and provide forms to add items, categories, and quantities.
@@ -87,6 +99,8 @@ export default function Inventory({
   onDeleteCategory: (categoryId: string) => Promise<void>
 }) {
   const confirm = useConfirm()
+
+  const settled = useSettled()
 
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
 
@@ -376,7 +390,7 @@ export default function Inventory({
           const status = getStockStatus(item)
 
           return (
-            <article className="stock-card" key={item.id}>
+            <StockCard isNew={settled} key={item.id}>
               <div className="stock-top">
                 <div>
                   <h2 className="f-semibold">{item.name}</h2>
@@ -389,7 +403,23 @@ export default function Inventory({
                 </span>
               </div>
               <div className="stock-count">
-                <strong>{item.quantity === null ? "—" : item.quantity}</strong>
+                <strong>
+                  {item.quantity === null ? (
+                    "—"
+                  ) : (
+                    <CountUp
+                      value={item.quantity}
+                      duration={450}
+                      format={(shown) =>
+                        String(
+                          Math.abs(shown - (item.quantity ?? 0)) < 0.5
+                            ? item.quantity
+                            : Math.round(shown),
+                        )
+                      }
+                    />
+                  )}
+                </strong>
                 <span>{item.unit}</span>
               </div>
               <div className="stock-actions">
@@ -418,7 +448,7 @@ export default function Inventory({
                   <DeleteOutlined />
                 </Button>
               </div>
-            </article>
+            </StockCard>
           )
         })}
         {items.length === 0 && (

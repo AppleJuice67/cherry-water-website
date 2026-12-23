@@ -133,7 +133,10 @@ button { cursor: pointer; }
 .topnav-links { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .nav-pill { display: flex; align-items: center; gap: 8px; height: var(--tap); padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .nav-pill:hover { background: var(--surface-2); color: var(--ink); }
-.nav-pill.active { background: var(--inverse-bg); color: var(--inverse-text); font-weight: 600; }
+.nav-pill.active { background: transparent; color: var(--inverse-text); font-weight: 600; }
+/* The highlight sits behind every label, so it can glide from page to page. */
+.topnav-links { isolation: isolate; }
+.nav-pill.active::after { position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: var(--inverse-bg); transform-origin: left; content: ""; }
 .topnav-end { display: flex; align-items: center; gap: 14px; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 
 .workspace { min-width: 0; flex: 1; }
@@ -162,7 +165,7 @@ button { cursor: pointer; }
 .complete-button { display: flex; height: 60px; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--accent); border-radius: var(--radius-ctl); background: var(--accent); color: var(--accent-text); font-size: 16px; font-weight: 700; }.complete-button:disabled { cursor: not-allowed; opacity: .45; }
 .form-error { margin: 0; color: var(--danger-text); text-align: center; font-size: 13px; }
 .payment .cash-label { gap: 6px; }
-@media (max-width: 860px) { .checkout-layout { grid-template-columns: minmax(0, 1fr); }.order-card { position: static; max-height: none; }.topnav .date { display: none; } }
+@media (max-width: 860px) { .checkout-layout { grid-template-columns: minmax(0, 1fr); }.order-card { position: relative; top: auto; max-height: none; }.topnav .date { display: none; } }
 @media (max-width: 1180px) {
   .metric-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
@@ -253,18 +256,69 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 .cash-shortcuts button,
 .nav-pill,
 .complete-button,
-.backup-button {
-  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+.backup-button,
+.to-be-paid-button,
+.quantity-control button,
+.item-total button,
+.tile-stepper button,
+.text-button,
+.backup-banner button,
+.start-banner button,
+.brand-mark {
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, color 0.2s ease;
 }
 .product-main:not(:disabled):active,
 .chip-button:not(:disabled):active,
 .cash-shortcuts button:not(:disabled):active,
 .nav-pill:not(:disabled):active,
 .complete-button:not(:disabled):active,
-.backup-button:not(:disabled):active {
+.backup-button:not(:disabled):active,
+.to-be-paid-button:not(:disabled):active,
+.text-button:active,
+.backup-banner button:active,
+.start-banner button:active,
+.MuiButton-root:active {
   transform: scale(0.97);
 }
-.tile-stepper b { animation: pop 0.25s ease; }
+.quantity-control button:active,
+.item-total button:active,
+.tile-stepper button:active,
+.brand:active .brand-mark,
+.MuiIconButton-root:active { transform: scale(0.88); }
+.MuiButton-root.MuiButton-root { transition: transform 0.12s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease; }
+
+/* The ripple of a tap. motion.ts plays it from the spot that was touched. */
+.product-main, .chip-button, .cash-shortcuts button, .nav-pill, .complete-button, .to-be-paid-button,
+.quantity-control button, .item-total button, .tile-stepper button, .backup-banner button, .start-banner button { position: relative; }
+:is(.product-main, .chip-button, .cash-shortcuts button, .nav-pill, .complete-button, .to-be-paid-button, .backup-button,
+  .quantity-control button, .item-total button, .tile-stepper button, .backup-banner button, .start-banner button)::before {
+  position: absolute; inset: 0; border-radius: inherit; background: var(--ripple, var(--accent)); opacity: 0; pointer-events: none; content: "";
+}
+.complete-button { --ripple: #fff; }
+.to-be-paid-button, .backup-banner button, .start-banner button { --ripple: var(--warn-line); }
+[data-theme="dark"] :is(.chip-button, .cash-shortcuts button).selected, [data-theme="dark"] .nav-pill.active { --ripple: #fff; }
+
+/* A product that was added: its icon dips like a float, and the stepper opens. */
+.product-card { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.product-card.selected .product-status i svg { animation: dip 0.42s ease-out; }
+.tile-stepper { transform-origin: right center; animation: open 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+.tile-stepper b, .quantity-control b { display: inline-block; }
+.fly-drop { position: fixed; top: -9px; left: -9px; z-index: 30; width: 18px; height: 18px; border-radius: 50% 0 50% 50%; background: var(--accent); box-shadow: inset 3px -3px 0 rgb(255 255 255 / 45%); pointer-events: none; }
+.order-count { width: fit-content; transform-origin: left center; }
+
+/* Water fills the order panel when an order is saved, then drains away. */
+.order-done { --water: var(--accent); --on-water: #06283d; position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.order-done.owed { --water: #fcd34d; --on-water: #3a2a0a; }
+.order-done-water { position: absolute; inset: 0; background: var(--water); animation: fill 1.9s both; }
+.order-done-water svg { position: absolute; bottom: calc(100% - 1px); left: 0; width: 200%; height: 22px; fill: var(--water); animation: drift 1.9s linear both; }
+.order-done-note { position: absolute; top: 50%; right: 24px; left: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--on-water); text-align: center; transform: translateY(-50%); animation: note 1.9s both; }
+.order-done-note svg { width: 72px; height: 72px; margin-bottom: 6px; fill: none; stroke: currentcolor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 5; }
+.order-done-note path { stroke-dasharray: 1; animation: draw 0.3s 0.5s ease-out both; }
+.order-done-note strong { font-size: 20px; }.order-done-note span { font-family: var(--font-num); font-size: 28px; font-weight: 700; }
+
+/* Something new in a list. */
+.stock-card.is-new { animation: page-in 0.35s ease-out; }
+.row-new { animation: row-new 1.4s ease-out; }
 .bar-column b {
   transform-origin: bottom;
   animation: grow 0.4s ease-out both;
@@ -279,6 +333,38 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
   0% { transform: scale(0.6); }
   60% { transform: scale(1.25); }
   100% { transform: scale(1); }
+}
+@keyframes dip {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(5px) scale(0.92); }
+  70% { transform: translateY(-3px); }
+  100% { transform: none; }
+}
+@keyframes open {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fill {
+  0% { transform: translateY(calc(100% + 24px)); animation-timing-function: cubic-bezier(0.3, 0.7, 0.3, 1); }
+  28%, 78% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { transform: translateY(calc(100% + 24px)); }
+}
+@keyframes drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes note {
+  0%, 18% { opacity: 0; }
+  30%, 76% { opacity: 1; }
+  84%, 100% { opacity: 0; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes row-new {
+  0%, 35% { background-color: var(--accent-soft); }
+  100% { background-color: transparent; }
 }
 @keyframes grow {
   from { transform: scaleY(0); }

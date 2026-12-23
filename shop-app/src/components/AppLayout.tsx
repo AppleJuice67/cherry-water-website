@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import AssessmentOutlined from "@mui/icons-material/AssessmentOutlined"
 
@@ -21,6 +21,9 @@ import {
 } from "../db/service"
 
 import type { Page } from "../types"
+
+import { EASE_OUT, prefersReducedMotion } from "../motion/motion"
+import { useOnChange } from "../motion/useMotion"
 
 import { useConfirm } from "./ConfirmProvider"
 import DataDialog from "./DataDialog"
@@ -53,6 +56,27 @@ function TopNav({
 
   const { due } = useBackupDue()
 
+  const linksRef = useRef<HTMLElement>(null)
+
+  // Glide the highlight from the last page's button to the new one.
+  useOnChange(page, (previous) => {
+    const [from, to] = [previous, page].map((label) =>
+      linksRef.current?.querySelector<HTMLElement>(`[data-page="${label}"]`),
+    )
+
+    if (!from || !to?.animate || prefersReducedMotion()) return
+
+    to.animate(
+      {
+        transform: [
+          `translateX(${from.offsetLeft - to.offsetLeft}px) scaleX(${from.offsetWidth / to.offsetWidth})`,
+          "none",
+        ],
+      },
+      { duration: 340, easing: EASE_OUT, pseudoElement: "::after" },
+    )
+  })
+
   const currentDate = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
 
@@ -76,7 +100,7 @@ function TopNav({
         <span className="brand-name">Cherry Water</span>
       </button>
 
-      <nav className="topnav-links" aria-label="Main">
+      <nav ref={linksRef} className="topnav-links" aria-label="Main">
         {navItems.map((item) => {
           const isActive = item.label === page
 
@@ -85,6 +109,7 @@ function TopNav({
           return (
             <button
               key={item.label}
+              data-page={item.label}
               className={`nav-pill ${isActive ? "active" : ""}`}
               onClick={() => onNavigate(item.label)}
               aria-current={isActive ? "page" : undefined}

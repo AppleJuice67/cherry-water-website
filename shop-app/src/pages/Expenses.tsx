@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useMemo, useState, type FormEvent, type ReactNode } from "react"
 
 import {
   Alert,
@@ -32,6 +32,8 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
 import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined"
 
 import { useConfirm } from "../components/ConfirmProvider"
+
+import { useSettled } from "../motion/useMotion"
 
 import type { ExpenseCategory, ExpenseRecord } from "../types"
 
@@ -115,6 +117,18 @@ function formatDate(date: string) {
   }).format(new Date(`${date}T00:00:00Z`))
 }
 
+// An expense that is added while the page is open is tinted for a moment.
+
+function ExpenseRow({ isNew, children }: { isNew: boolean; children: ReactNode }) {
+  const [tinted] = useState(isNew)
+
+  return (
+    <TableRow hover className={tinted ? "row-new" : undefined}>
+      {children}
+    </TableRow>
+  )
+}
+
 // Show expense totals, utility trends, records, and entry dialogs.
 
 export default function Expenses({
@@ -147,6 +161,8 @@ export default function Expenses({
   isLoading?: boolean
 }) {
   const confirm = useConfirm()
+
+  const settled = useSettled(!isLoading)
 
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false)
 
@@ -647,7 +663,7 @@ export default function Expenses({
             </TableHead>
             <TableBody>
               {records.map((record) => (
-                <TableRow key={record.id} hover>
+                <ExpenseRow key={record.id} isNew={settled}>
                   <TableCell
                     sx={{
                       color: "text.primary",
@@ -683,7 +699,7 @@ export default function Expenses({
                       <DeleteOutlined />
                     </IconButton>
                   </TableCell>
-                </TableRow>
+                </ExpenseRow>
               ))}
               {!isLoading && records.length === 0 && (
                 <TableRow>
