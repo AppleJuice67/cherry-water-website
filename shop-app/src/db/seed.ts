@@ -15,6 +15,8 @@ export type StoredSale = Row & {
   status: "Paid" | "Unpaid" | "Refunded" | "Voided"
   totalAmount: number
   containersDeducted?: number
+  // The stock item those containers came from. Older sales do not have it.
+  containerItemId?: string
   // When an unpaid sale was marked as paid.
   paidAt?: string
   items: {

@@ -1,10 +1,12 @@
 import type {
+  AppSettings,
   ExpenseCategory,
   ExpenseRecord,
   ExpenseRow,
   InventoryCategory,
   InventoryItem,
   OrderItem,
+  Product,
   SalesRecord,
 } from "../types"
 
@@ -36,11 +38,34 @@ let activeStore: Store | null = null
 
 let readyPromise: Promise<Store> | null = null
 
+type LastChange = Row & {
+  at: string
+  // The first change that is not in a backup yet. Older data does not have it.
+  since?: string
+}
+
+const settingsId = "settings"
+
 // Remember when anything last changed, so we know if a backup is out of date.
-// (Writes to the "meta" table itself are not changes.)
+// (Writes to the "meta" table are not changes, except the settings.)
 function trackChanges(store: Store): Store {
-  const touch = () =>
-    store.put("meta", { id: "lastChange", at: new Date().toISOString() } as Row)
+  async function touch() {
+    const at = new Date().toISOString()
+
+    const previous = await store.get<LastChange>("meta", "lastChange")
+
+    const lastBackup = await store.get<Row & { at: string }>("meta", "lastBackup")
+
+    const notBackedUp = previous && previous.at > (lastBackup?.at ?? "")
+
+    const change: LastChange = {
+      id: "lastChange",
+      at,
+      since: notBackedUp ? (previous.since ?? previous.at) : at,
+    }
+
+    await store.put("meta", change)
+  }
 
   return {
     getAll: (name) => store.getAll(name),
@@ -50,7 +75,7 @@ function trackChanges(store: Store): Store {
     async put(name, value) {
       await store.put(name, value)
 
-      if (name !== "meta") await touch()
+      if (name !== "meta" || value.id === settingsId) await touch()
     },
 
     async putMany(name, values) {
@@ -191,12 +216,133 @@ function newestFirst(sales: StoredSale[]) {
   return [...sales].sort((a, b) => b.soldAt.localeCompare(a.soldAt))
 }
 
-// Selling one of these products hands a container to the customer, so each one
-// sold uses up one "Water Gallon Container" from stock. Refills do not, because
-// customers bring their own container.
-const containerStockItemId = "water-gallon-container"
-
+// Selling one of these products hands a container to the customer, so each one sold
+// uses up one container from the stock item chosen in Settings. Refills do not,
+// because customers bring their own container.
 const containerProductIds = new Set(["mineral", "empty"])
+
+// ---- Settings and prices ----
+
+// The items and categories every new copy of the app starts with. They stay in use
+// until someone chooses others in Settings.
+const defaultSettings: AppSettings = {
+  containerItemId: "water-gallon-container",
+  waterBillCategoryId: "water-bill",
+  electricityBillCategoryId: "electricity-bill",
+}
+
+// The table each setting points to, and what to call its rows in a message.
+const settingTables = {
+  containerItemId: { table: "inventoryItems", what: "stock item" },
+  waterBillCategoryId: { table: "expenseCategories", what: "expense category" },
+  electricityBillCategoryId: { table: "expenseCategories", what: "expense category" },
+} as const
+
+const settingKeys = Object.keys(settingTables) as (keyof AppSettings)[]
+
+// Read the settings, using the usual item or category where nothing was chosen.
+
+export async function loadSettings(): Promise<AppSettings> {
+  const store = await ready()
+
+  const saved = await store.get<Row & Partial<AppSettings>>("meta", settingsId)
+
+  const { id: _id, ...chosen } = saved ?? { id: settingsId }
+
+  return { ...defaultSettings, ...chosen }
+}
+
+// Change one or more settings. null means "none".
+
+export async function saveSettings(
+  change: Partial<AppSettings>,
+): Promise<AppSettings> {
+  const store = await ready()
+
+  for (const key of settingKeys) {
+    const id = change[key]
+
+    const { table, what } = settingTables[key]
+
+    if (id && !(await store.get(table, id))) {
+      throw new Error(`That ${what} is no longer in your list. Choose another one.`)
+    }
+  }
+
+  const settings = { ...(await loadSettings()), ...change }
+
+  await store.put("meta", { id: settingsId, ...settings } as Row)
+
+  return settings
+}
+
+// Choose the settings to use with the data of a backup file. A setting is kept only
+// when the file has the item or category it points to.
+
+function settingsFor(wanted: Partial<AppSettings>, data: Record<string, Row[]>): AppSettings {
+  const settings = { ...defaultSettings }
+
+  for (const key of settingKeys) {
+    const id = wanted[key]
+
+    if (id === null || data[settingTables[key].table].some((row) => row.id === id)) {
+      settings[key] = id as string | null
+    }
+  }
+
+  return settings
+}
+
+const customSaleId = "custom-sale"
+
+const highestPrice = 100_000
+
+// List the products on sale with their prices, in the order they are shown.
+
+export async function loadProducts(): Promise<Product[]> {
+  const store = await ready()
+
+  const usualOrder = seedProducts.map((product) => product.id)
+
+  const position = (id: string) =>
+    usualOrder.includes(id) ? usualOrder.indexOf(id) : usualOrder.length
+
+  return (await store.getAll<StoredProduct>("products"))
+    .filter((product) => product.active && product.id !== customSaleId)
+    .sort((a, b) => position(a.id) - position(b.id))
+    .map(({ id, name, description, price }) => ({ id, name, description, price }))
+}
+
+// Change the prices of one or more products. Past sales keep the price they were
+// sold at. Either every price is saved or none of them.
+
+export async function setProductPrices(
+  prices: Record<string, number>,
+): Promise<Product[]> {
+  const store = await ready()
+
+  const changed: StoredProduct[] = []
+
+  for (const [id, price] of Object.entries(prices)) {
+    const product = await store.get<StoredProduct>("products", id)
+
+    if (!product || id === customSaleId) throw new Error("That product was not found.")
+
+    const rounded = Math.round(price * 100) / 100
+
+    if (!Number.isFinite(rounded) || rounded <= 0 || rounded > highestPrice) {
+      throw new Error(
+        `Enter a price for ${product.name} above ₱0 and up to ₱${highestPrice.toLocaleString("en-US")}.`,
+      )
+    }
+
+    changed.push({ ...product, price: rounded })
+  }
+
+  await store.putMany("products", changed)
+
+  return loadProducts()
+}
 
 type SaleWrite = {
   name: "sales" | "inventoryItems"
@@ -245,7 +391,7 @@ export async function saveSale(order: {
   for (const item of order.items) {
     const isCustom = item.id.startsWith("custom-sale:")
 
-    const productId = isCustom ? "custom-sale" : item.id
+    const productId = isCustom ? customSaleId : item.id
 
     const product = products.get(productId)
 
@@ -274,6 +420,13 @@ export async function saveSale(order: {
       })
 
       continue
+    }
+
+    // Never record a different price from the one on the cashier's screen.
+    if (item.price !== product.price) {
+      throw new Error(
+        `The price of ${product.name} is now ₱${product.price.toFixed(2)}. Check the new total, then save again.`,
+      )
     }
 
     const existing = lines.get(productId)
@@ -314,10 +467,12 @@ export async function saveSale(order: {
     .filter((item) => containerProductIds.has(item.productId))
     .reduce((total, item) => total + item.quantity, 0)
 
-  if (containersSold > 0) {
+  const { containerItemId } = await loadSettings()
+
+  if (containersSold > 0 && containerItemId) {
     const stock = await store.get<StoredInventoryItem>(
       "inventoryItems",
-      containerStockItemId,
+      containerItemId,
     )
 
     if (stock && stock.quantity !== null) {
@@ -329,6 +484,8 @@ export async function saveSale(order: {
       }
 
       sale.containersDeducted = stockQuantity - updatedQuantity
+
+      sale.containerItemId = containerItemId
 
       writes.push({ name: "inventoryItems", value: updatedStock })
     }
@@ -381,9 +538,10 @@ export async function voidSale(saleId: string): Promise<SalesRecord> {
   const writes: SaleWrite[] = [{ name: "sales", value: voided }]
 
   if (sale.containersDeducted) {
+    // Put them back where they came from, even if another item is chosen by now.
     const stock = await store.get<StoredInventoryItem>(
       "inventoryItems",
-      containerStockItemId,
+      sale.containerItemId ?? "water-gallon-container",
     )
 
     if (stock && stock.quantity !== null) {
@@ -770,6 +928,7 @@ export async function exportBackup(): Promise<string> {
       app: "cherry-water",
       version: 1,
       exportedAt: new Date().toISOString(),
+      settings: await loadSettings(),
       data,
     },
     null,
@@ -793,6 +952,8 @@ export async function importBackup(text: string): Promise<void> {
   const backup = parsed as {
     app?: unknown
     version?: unknown
+    // Files made before settings existed do not have this.
+    settings?: Partial<AppSettings>
     data?: Record<string, unknown>
   }
 
@@ -813,6 +974,17 @@ export async function importBackup(text: string): Promise<void> {
     }
 
     data[name] = (rows as Row[])
+  }
+
+  if (
+    (data.products as StoredProduct[]).some(
+      (product) =>
+        typeof product.name !== "string" ||
+        !Number.isFinite(product.price) ||
+        product.price < 0,
+    )
+  ) {
+    throw new Error("The backup contains a product that is not valid.")
   }
 
   const sales = data.sales as StoredSale[]
@@ -837,7 +1009,12 @@ export async function importBackup(text: string): Promise<void> {
     throw new Error("The backup contains an expense that is not valid.")
   }
 
-  await store.replaceAll({ ...data, meta: [{ id: "seeded" }] })
+  const settings = settingsFor(backup.settings ?? (await loadSettings()), data)
+
+  await store.replaceAll({
+    ...data,
+    meta: [{ id: "seeded" }, { id: settingsId, ...settings } as Row],
+  })
 
   // The data now matches the file we just read, so it counts as backed up.
   await markBackedUp()
@@ -855,6 +1032,13 @@ export async function isEmpty(): Promise<boolean> {
   for (const name of ["sales", "expenses"] as const) {
     if ((await store.getAll(name)).length > 0) return false
   }
+
+  // So do prices and settings that were changed.
+  if (await store.get("meta", settingsId)) return false
+
+  const usualPrices = new Map(seedProducts.map(({ id, price }) => [id, price]))
+
+  if ((await loadProducts()).some(({ id, price }) => usualPrices.get(id) !== price)) return false
 
   // Items and categories that were added or deleted count as entered data too.
   const starting = freshData()
@@ -883,7 +1067,7 @@ export async function loadSampleData(): Promise<void> {
   })
 }
 
-// Erase all sales, expenses, and stock counts and start again.
+// Erase everything, prices and settings included, and start again.
 
 export async function resetAllData(): Promise<void> {
   const store = await ready()
@@ -901,6 +1085,8 @@ const closingMinute = 30
 export type BackupStatus = {
   lastBackupAt: string | null
   lastChangeAt: string | null
+  // The first change that is not backed up yet, or null when that is not known.
+  changesSince?: string | null
   hasData: boolean
   snoozedUntil: string | null
 }
@@ -910,7 +1096,7 @@ export async function getBackupStatus(): Promise<BackupStatus> {
   const store = await ready()
 
   const meta = async (id: string) =>
-    (await store.get<Row & { at?: string; until?: string }>("meta", id)) ?? null
+    (await store.get<Row & { at?: string; since?: string; until?: string }>("meta", id)) ?? null
 
   const hasData =
     (await store.getAll("sales")).length > 0 ||
@@ -919,6 +1105,7 @@ export async function getBackupStatus(): Promise<BackupStatus> {
   return {
     lastBackupAt: (await meta("lastBackup"))?.at ?? null,
     lastChangeAt: (await meta("lastChange"))?.at ?? null,
+    changesSince: (await meta("lastChange"))?.since ?? null,
     hasData,
     snoozedUntil: (await meta("snooze"))?.until ?? null,
   }
@@ -929,7 +1116,8 @@ export type BackupReminder = "closing" | "overdue" | null
 
 // Decide if the backup reminder should show right now. There must be changes that
 // are not backed up, and the reminder must not be snoozed. Then it shows after
-// closing time ("closing"), or when the changes are from an earlier day ("overdue").
+// closing time ("closing"), or when some of the changes are from an earlier day
+// ("overdue"). New sales do not hide an overdue reminder; only a backup does.
 export function backupReminder(
   status: BackupStatus,
   now: Date = new Date(),
@@ -950,7 +1138,7 @@ export function backupReminder(
 
   startOfToday.setHours(0, 0, 0, 0)
 
-  if (new Date(status.lastChangeAt) < startOfToday) return "overdue"
+  if (new Date(status.changesSince ?? status.lastChangeAt) < startOfToday) return "overdue"
 
   return now >= closing ? "closing" : null
 }

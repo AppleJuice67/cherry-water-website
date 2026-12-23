@@ -34,11 +34,16 @@ export type Store = {
 
 const databaseName = "cherry-water"
 
+// Raise this only when a new table is added. A device that has opened a higher
+// version cannot go back to a lower one, so settings are kept in "meta" instead of
+// in a table of their own.
+const databaseVersion = 1
+
 // Open the database and create the object stores the first time.
 
-function openDatabase(): Promise<IDBDatabase> {
+function openDatabase(version?: number): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1)
+    const request = indexedDB.open(databaseName, version)
 
     request.onupgradeneeded = () => {
       for (const name of storeNames) {
@@ -50,8 +55,17 @@ function openDatabase(): Promise<IDBDatabase> {
 
     request.onsuccess = () => resolve(request.result)
 
-    request.onerror = () =>
+    request.onerror = () => {
+      // A newer version of the app was used on this device and then taken back.
+      // Its tables include the ones we need, so open the data as it is.
+      if (request.error?.name === "VersionError" && version !== undefined) {
+        resolve(openDatabase())
+
+        return
+      }
+
       reject(request.error ?? new Error("Could not open local storage."))
+    }
   })
 }
 
@@ -85,7 +99,18 @@ function finished(transaction: IDBTransaction): Promise<void> {
 export function createIndexedDbStore(): Store {
   let opened: Promise<IDBDatabase> | null = null
 
-  const database = () => (opened ??= openDatabase())
+  const database = () =>
+    (opened ??= openDatabase(databaseVersion).then((db) => {
+      // A newer version of the app is updating the data from another tab. Let go of
+      // it, otherwise that update would wait forever. The next use opens it again.
+      db.onversionchange = () => {
+        db.close()
+
+        opened = null
+      }
+
+      return db
+    }))
 
   return {
     async getAll<T extends Row,>(name: StoreName) {

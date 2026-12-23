@@ -1,5 +1,21 @@
 export type Page = "Dashboard" | "New Order" | "Sales History" | "Inventory" | "Expenses";
 
+export type Product = {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+};
+
+// Which items and categories the app uses by itself. null means "none".
+export type AppSettings = {
+  // The stock item that goes down when a container is sold.
+  containerItemId: string | null;
+  // The expense categories in the monthly utility bill comparison.
+  waterBillCategoryId: string | null;
+  electricityBillCategoryId: string | null;
+};
+
 export type OrderItem = {
   id: string;
   name: string;
