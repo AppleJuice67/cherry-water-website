@@ -4,13 +4,8 @@ import {
   Alert,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   MenuItem,
   TextField,
-  Typography,
 } from "@mui/material"
 
 import AddOutlined from "@mui/icons-material/AddOutlined"
@@ -22,6 +17,8 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined"
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined"
 
 import { useConfirm } from "../components/ConfirmProvider"
+
+import { Badge, FormDialog, MetricCard, PageHeading, Panel } from "../components/ui"
 
 import type { InventoryCategory, InventoryItem } from "../types"
 
@@ -45,14 +42,14 @@ const emptyItemForm: ItemForm = {
   quantity: "",
 }
 
-// Turn a stock count into the label and color shown on each item card.
+// Turn a stock count into the label and colour shown on each item card.
 
-function getStockStatus(item: InventoryItem) {
-  if (item.quantity === null) return { label: "Stock not set", tone: "unset" }
+function StockBadge({ item }: { item: InventoryItem }) {
+  if (item.quantity === null) return <Badge tone="neutral">Stock not set</Badge>
 
-  if (item.quantity === 0) return { label: "Out of stock", tone: "out" }
+  if (item.quantity === 0) return <Badge tone="void">Out of stock</Badge>
 
-  return { label: "In stock", tone: "ok" }
+  return <Badge tone="paid">In stock</Badge>
 }
 
 // Display saved stock and provide forms to add items, categories, and quantities.
@@ -61,6 +58,8 @@ export default function Inventory({
   items,
 
   categories,
+
+  containerItemId,
 
   onAddItem,
 
@@ -75,6 +74,9 @@ export default function Inventory({
   items: InventoryItem[]
 
   categories: InventoryCategory[]
+
+  // The item that goes down when a container is sold.
+  containerItemId: string | null
 
   onAddItem: (item: Omit<InventoryItem, "id">) => Promise<void>
 
@@ -111,7 +113,9 @@ export default function Inventory({
       !(await confirm({
         title: "Delete this item?",
         message:
-          "It will be removed from your inventory. Past sales are not affected.",
+          item.id === containerItemId
+            ? "Containers you sell are taken from this item. If you delete it, choose another one in Settings. Past sales are not affected."
+            : "It will be removed from your inventory. Past sales are not affected.",
         details: [{ label: "Item", value: item.name }],
         confirmLabel: "Delete item",
         tone: "danger",
@@ -317,14 +321,10 @@ export default function Inventory({
 
   return (
     <main className="page-content">
-      <div className="page-heading">
-        <div>
-          <h1 className="f-regular">Inventory</h1>
-          <p className="f-regular">
-            Track your stock and organize items by category.
-          </p>
-        </div>
-        <div className="page-actions">
+      <PageHeading
+        title="Inventory"
+        note="Track your stock and organize items by category."
+      >
           <Button
             variant="outlined"
             startIcon={<CategoryOutlined />}
@@ -339,54 +339,40 @@ export default function Inventory({
           >
             Add item
           </Button>
-        </div>
-      </div>
+      </PageHeading>
 
-      <section className="metric-grid inventory-summary">
-        <article className="metric-card">
-          <div>
-            <span className="f-medium">Inventory items</span>
-            <Inventory2Outlined sx={{ fontSize: 18 }} />
-          </div>
-          <strong className="f-semibold">{items.length}</strong>
-          <small className="f-regular">
-            Across {categories.length} categories
-          </small>
-        </article>
-        <article className="metric-card">
-          <div>
-            <span className="f-medium">Stock levels set</span>
-          </div>
-          <strong className="f-semibold">
-            {stockSetCount} / {items.length}
-          </strong>
-          <small className="f-regular">Enter counts to track stock</small>
-        </article>
-        <article className="metric-card">
-          <div>
-            <span className="f-medium">Categories</span>
-          </div>
-          <strong className="f-semibold">{categories.length}</strong>
-          <small className="f-regular">Organize items by type</small>
-        </article>
+      <section className="metric-grid three">
+        <MetricCard
+          label="Inventory items"
+          icon={Inventory2Outlined}
+          value={items.length}
+          note={`Across ${categories.length} categories`}
+        />
+        <MetricCard
+          label="Stock levels set"
+          value={`${stockSetCount} / ${items.length}`}
+          note="Enter counts to track stock"
+        />
+        <MetricCard
+          label="Categories"
+          value={categories.length}
+          note="Organize items by type"
+        />
       </section>
 
       <section className="stock-grid" aria-label="Inventory items">
         {items.map((item) => {
-          const status = getStockStatus(item)
-
           return (
             <article className="stock-card" key={item.id}>
               <div className="stock-top">
                 <div>
                   <h2 className="f-semibold">{item.name}</h2>
-                  <span className="f-regular">
+                  <span>
                     {categoryNames.get(item.categoryId) ?? "Uncategorized"}
+                    {item.id === containerItemId && " · goes down when you sell a container"}
                   </span>
                 </div>
-                <span className={`stock-pill ${status.tone}`}>
-                  {status.label}
-                </span>
+                <StockBadge item={item} />
               </div>
               <div className="stock-count">
                 <strong>{item.quantity === null ? "—" : item.quantity}</strong>
@@ -428,10 +414,7 @@ export default function Inventory({
         )}
       </section>
 
-      <section className="panel category-panel" aria-label="Categories">
-        <div className="table-title">
-          <h2 className="f-semibold">Categories</h2>
-        </div>
+      <Panel title="Categories">
         <div className="category-chips">
           {categories.map((category) => {
             const count = items.filter(
@@ -448,7 +431,6 @@ export default function Inventory({
                 deleteIcon={
                   <DeleteOutlined aria-label={`Delete ${category.name}`} />
                 }
-                sx={{ height: 40, fontSize: 14 }}
               />
             )
           })}
@@ -458,24 +440,16 @@ export default function Inventory({
             {deleteError}
           </Alert>
         )}
-      </section>
+      </Panel>
 
-      <Dialog
+      <FormDialog
         open={itemDialogOpen}
+        title="Add inventory item"
+        submitLabel="Add item"
+        error={formError}
+        onSubmit={submitItem}
         onClose={() => setItemDialogOpen(false)}
-        fullWidth
-        maxWidth="xs"
       >
-        <form onSubmit={submitItem}>
-          <DialogTitle>Add inventory item</DialogTitle>
-          <DialogContent
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-              pt: "8px !important",
-            }}
-          >
             <TextField
               autoFocus
               required
@@ -518,30 +492,16 @@ export default function Inventory({
               }
               slotProps={{ htmlInput: { min: 0 } }}
             />
-            {formError && (
-              <Typography color="error" role="alert" sx={{ fontSize: 13 }}>
-                {formError}
-              </Typography>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ p: 2 }}>
-            <Button onClick={() => setItemDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained">
-              Add item
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      </FormDialog>
 
-      <Dialog
+      <FormDialog
         open={categoryDialogOpen}
+        title="Add item category"
+        submitLabel="Add category"
+        error={formError}
+        onSubmit={submitCategory}
         onClose={() => setCategoryDialogOpen(false)}
-        fullWidth
-        maxWidth="xs"
       >
-        <form onSubmit={submitCategory}>
-          <DialogTitle>Add item category</DialogTitle>
-          <DialogContent sx={{ pt: "8px !important" }}>
             <TextField
               autoFocus
               fullWidth
@@ -551,38 +511,16 @@ export default function Inventory({
               onChange={(event) => setCategoryName(event.target.value)}
               helperText={`Existing categories: ${categories.map((category) => category.name).join(", ") || "none"}`}
             />
-            {formError && (
-              <Typography
-                color="error"
-                role="alert"
-                sx={{ mt: 1, fontSize: 13 }}
-              >
-                {formError}
-              </Typography>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ p: 2 }}>
-            <Button onClick={() => setCategoryDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained">
-              Add category
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      </FormDialog>
 
-      <Dialog
+      <FormDialog
         open={quantityDialogItem !== null}
+        title={quantityDialogItem?.quantity === null ? "Set stock level" : "Adjust stock"}
+        submitLabel="Save stock"
+        error={formError}
+        onSubmit={saveQuantity}
         onClose={() => setQuantityDialogItem(null)}
-        fullWidth
-        maxWidth="xs"
       >
-        <form onSubmit={saveQuantity}>
-          <DialogTitle>
-            {quantityDialogItem?.quantity === null
-              ? "Set stock level"
-              : "Adjust stock"}
-          </DialogTitle>
-          <DialogContent sx={{ pt: "8px !important" }}>
             <TextField
               autoFocus
               fullWidth
@@ -593,24 +531,7 @@ export default function Inventory({
               onChange={(event) => setQuantityInput(event.target.value)}
               slotProps={{ htmlInput: { min: 0 } }}
             />
-            {formError && (
-              <Typography
-                color="error"
-                role="alert"
-                sx={{ mt: 1, fontSize: 13 }}
-              >
-                {formError}
-              </Typography>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ p: 2 }}>
-            <Button onClick={() => setQuantityDialogItem(null)}>Cancel</Button>
-            <Button type="submit" variant="contained">
-              Save stock
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      </FormDialog>
     </main>
   )
 }

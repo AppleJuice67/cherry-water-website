@@ -43,9 +43,8 @@ export async function withWave(update: () => void): Promise<void> {
     startViewTransition?: (callback: () => void) => { ready: Promise<void> }
   }).startViewTransition
 
-  if (running) return
-
-  if (!start || reduce) {
+  // A second change while the water is still rising is applied right away.
+  if (running || !start || reduce) {
     update()
 
     return

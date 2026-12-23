@@ -10,7 +10,7 @@ import PointOfSaleOutlined from "@mui/icons-material/PointOfSaleOutlined"
 
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined"
 
-import SaveAltOutlined from "@mui/icons-material/SaveAltOutlined"
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined"
 
 import WaterDropOutlined from "@mui/icons-material/WaterDropOutlined"
 
@@ -18,105 +18,142 @@ import {
   isEmpty,
   loadSampleData,
   snoozeBackupReminder,
+  type BackupReminder,
 } from "../db/service"
 
 import type { Page } from "../types"
 
 import { useConfirm } from "./ConfirmProvider"
-import DataDialog from "./DataDialog"
-import ThemeToggle from "./ThemeToggle"
-import { backupNow } from "./backupActions"
+import { backupNow, describeBackupTime } from "./backupActions"
 import { useBackupDue } from "./useBackupDue"
 
 const navItems = [
-  { label: "Dashboard", icon: AssessmentOutlined },
-
   { label: "New Order", icon: PointOfSaleOutlined },
 
   { label: "Sales History", icon: ReceiptLongOutlined },
 
+  { label: "Dashboard", icon: AssessmentOutlined },
+
   { label: "Inventory", icon: Inventory2Outlined },
 
   { label: "Expenses", icon: PaymentsOutlined },
+
+  // On phones this one moves from the bottom bar to the top bar.
+  { label: "Settings", icon: SettingsOutlined },
 ] as const satisfies readonly { label: Page; icon: unknown }[]
 
-// Show the brand, the main navigation pills, today's date, and the account.
+function formatToday(today: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
+    new Date(`${today}T00:00:00Z`),
+  )
+}
 
-function TopNav({
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <WaterDropOutlined sx={{ fontSize: 22, color: "var(--brand-mark-icon)" }} />
+    </span>
+  )
+}
+
+// A rail on the left of tablets and computers, and a bar at the bottom of phones.
+
+function MainNav({
   page,
+  today,
+  backupDue,
   onNavigate,
 }: {
   page: Page
+  today: string
+  backupDue: boolean
   onNavigate: (page: Page) => void
 }) {
-  const [dataOpen, setDataOpen] = useState(false)
-
-  const { due } = useBackupDue()
-
-  const currentDate = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-
-    month: "long",
-
-    day: "numeric",
-
-    year: "numeric",
-  }).format(new Date())
-
   return (
-    <header className="topnav">
-      <button
-        className="brand"
-        onClick={() => onNavigate("Dashboard")}
-        aria-label="Go to dashboard"
-      >
-        <span className="brand-mark">
-          <WaterDropOutlined sx={{ fontSize: 22, color: "var(--brand-mark-icon)" }} />
-        </span>
-        <span className="brand-name">Cherry Water</span>
-      </button>
+    <div className="nav-rail">
+      <BrandMark />
 
-      <nav className="topnav-links" aria-label="Main">
-        {navItems.map((item) => {
-          const isActive = item.label === page
+      <nav className="nav-items" aria-label="Main">
+        {navItems.map(({ label, icon: NavIcon }) => {
+          const isActive = label === page
 
-          const NavIcon = item.icon
+          const isDue = label === "Settings" && backupDue
 
           return (
             <button
-              key={item.label}
-              className={`nav-pill ${isActive ? "active" : ""}`}
-              onClick={() => onNavigate(item.label)}
+              key={label}
+              className={`nav-item ${isActive ? "active" : ""} ${label === "Settings" ? "nav-settings" : ""}`}
+              onClick={() => onNavigate(label)}
               aria-current={isActive ? "page" : undefined}
+              aria-label={isDue ? "Settings. A backup is due." : undefined}
             >
-              <NavIcon sx={{ fontSize: 20, flexShrink: 0 }} />
-              <span>{item.label}</span>
+              <span className={`nav-icon ${isDue ? "due" : ""}`}>
+                <NavIcon sx={{ fontSize: 24 }} />
+              </span>
+              <span>
+                {label === "Sales History" ? (
+                  <>
+                    Sales<span className="nav-long"> History</span>
+                  </>
+                ) : (
+                  label
+                )}
+              </span>
             </button>
           )
         })}
       </nav>
 
-      <div className="topnav-end">
-        <ThemeToggle />
-        <span className="date">{currentDate}</span>
-        <button
-          className={`backup-button ${due ? "due" : ""}`}
-          onClick={() => setDataOpen(true)}
-          aria-label={due ? "Backup and data. A backup is due." : "Backup and data"}
-        >
-          <SaveAltOutlined sx={{ fontSize: 20 }} />
-          <span>Backup</span>
-        </button>
-      </div>
-      <DataDialog open={dataOpen} onClose={() => setDataOpen(false)} />
+      <span className="nav-date">
+        {formatToday(today, { weekday: "short" })}
+        <strong>{formatToday(today, { month: "short", day: "numeric" })}</strong>
+      </span>
+    </div>
+  )
+}
+
+// The top of the screen on phones, where the bottom bar has no room for Settings.
+
+function PhoneBar({
+  page,
+  today,
+  backupDue,
+  onNavigate,
+}: {
+  page: Page
+  today: string
+  backupDue: boolean
+  onNavigate: (page: Page) => void
+}) {
+  return (
+    <header className="phone-bar">
+      <BrandMark />
+      <span className="brand-name">Cherry Water</span>
+      <span className="phone-date">
+        {formatToday(today, { weekday: "short", month: "short", day: "numeric" })}
+      </span>
+      <button
+        className={`phone-settings ${page === "Settings" ? "active" : ""}`}
+        onClick={() => onNavigate("Settings")}
+        aria-current={page === "Settings" ? "page" : undefined}
+        aria-label={backupDue ? "Settings. A backup is due." : "Settings"}
+      >
+        <span className={`nav-icon ${backupDue ? "due" : ""}`}>
+          <SettingsOutlined sx={{ fontSize: 24 }} />
+        </span>
+      </button>
     </header>
   )
 }
 
 // Remind the cashier to back up at closing time, or later if that was missed.
-function BackupBanner() {
-  const { reminder } = useBackupDue()
-
+function BackupBanner({
+  reminder,
+  changesSince,
+}: {
+  reminder: BackupReminder
+  changesSince: string | null
+}) {
   const [error, setError] = useState("")
 
   if (!reminder) return null
@@ -126,7 +163,7 @@ function BackupBanner() {
       <span>
         {reminder === "closing"
           ? "It's closing time. Back up today's sales so they are safe if this device is lost or cleared."
-          : "Your latest records are not backed up yet. Back up now so they are safe if this device is lost or cleared."}
+          : `Records since ${describeBackupTime(changesSince)} are not backed up. Back up now so they are safe if this device is lost or cleared.`}
       </span>
       <button
         className="primary"
@@ -232,10 +269,12 @@ function StartBanner() {
   )
 }
 
-// Wrap each page with the shared top navigation.
+// Wrap each page with the navigation and the reminders.
 
 export default function AppLayout({
   page,
+
+  today,
 
   onNavigate,
 
@@ -243,15 +282,22 @@ export default function AppLayout({
 }: {
   page: Page
 
+  today: string
+
   onNavigate: (page: Page) => void
 
   children: ReactNode
 }) {
+  const { due, reminder, changesSince } = useBackupDue()
+
+  const nav = { page, today, backupDue: due, onNavigate }
+
   return (
     <div className="app-shell">
-      <TopNav page={page} onNavigate={onNavigate} />
+      <PhoneBar {...nav} />
+      <MainNav {...nav} />
       <div className="workspace">
-        <BackupBanner />
+        <BackupBanner reminder={reminder} changesSince={changesSince} />
         <StartBanner />
         {children}
       </div>

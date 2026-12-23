@@ -30,14 +30,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 const splash = document.getElementById("splash")
 
+// Show the app as soon as it is ready; the splash only covers the time it takes to load.
 if (splash) {
-  const wait = Math.max(0, 700 - performance.now())
+  splash.classList.add("hide")
 
-  window.setTimeout(() => {
-    splash.classList.add("hide")
-
-    window.setTimeout(() => splash.remove(), 400)
-  }, wait)
+  window.setTimeout(() => splash.remove(), 400)
 }
 
 // Ask the browser to keep our data safe from automatic cleanup.

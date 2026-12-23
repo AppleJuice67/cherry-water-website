@@ -20,8 +20,6 @@ export type ThemeMode = "light" | "dark" | "auto"
 type ThemeModeContextValue = {
   mode: ThemeMode
   setMode: (mode: ThemeMode) => void
-  resolved: "light" | "dark"
-  toggleTheme: () => void
 }
 
 const ThemeModeContext = createContext<ThemeModeContextValue | null>(null)
@@ -63,25 +61,31 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   const [systemMode, setSystemMode] = useState<"light" | "dark">(getSystemMode)
   const resolved = mode === "auto" ? systemMode : mode
 
-  const setMode = useCallback((nextMode: ThemeMode) => {
-    setModeState(nextMode)
+  // Save the choice. The wave only runs when the colours really change.
+  const setMode = useCallback(
+    (nextMode: ThemeMode) => {
+      try {
+        localStorage.setItem("cw-theme", nextMode)
+      } catch {
+        // Theme selection still works for this page if storage is unavailable.
+      }
 
-    try {
-      localStorage.setItem("cw-theme", nextMode)
-    } catch {
-      // Theme selection still works for this page if storage is unavailable.
-    }
-  }, [])
+      const next = nextMode === "auto" ? systemMode : nextMode
 
-  const toggleTheme = useCallback(() => {
-    const next = resolved === "dark" ? "light" : "dark"
+      if (next === resolved) {
+        setModeState(nextMode)
 
-    void withWave(() => {
-      document.documentElement.dataset.theme = next
+        return
+      }
 
-      flushSync(() => setMode(next))
-    })
-  }, [resolved, setMode])
+      void withWave(() => {
+        document.documentElement.dataset.theme = next
+
+        flushSync(() => setModeState(nextMode))
+      })
+    },
+    [resolved, systemMode],
+  )
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return
@@ -107,8 +111,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   }, [resolved])
 
   const value = useMemo(
-    () => ({ mode, setMode, resolved, toggleTheme }),
-    [mode, setMode, resolved, toggleTheme],
+    () => ({ mode, setMode }),
+    [mode, setMode],
   )
 
   return (
