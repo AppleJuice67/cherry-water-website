@@ -27,26 +27,30 @@ import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined"
 
 import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
-import { PageHeading } from "../components/ui"
-
-import { deliveryNote, formatPrice } from "../data/prices"
-
-import { productIcon } from "../data/productIcons"
-
 import { useCountUp } from "../hooks/useCountUp"
 
-import type { OrderItem, Product } from "../types"
+import { products } from "../data/orderData"
+
+import type { OrderItem } from "../types"
+
+// Icon color per product, so pickup, delivery, and containers are easy to tell apart.
+
+const tones: Record<string, "cyan" | "amber" | "slate"> = {
+  pickup: "cyan",
+  "15l": "cyan",
+  delivery: "amber",
+  mineral: "slate",
+  empty: "slate",
+}
 
 const cashShortcuts = [50, 100, 200, 500, 1000]
 
 // Build an order from the product catalog and collect cash payment details.
 
 export default function NewOrder({
-  products,
   onCompleteOrder,
   customerNames = [],
 }: {
-  products: Product[]
   onCompleteOrder: (
     items: OrderItem[],
     customer: string,
@@ -55,15 +59,7 @@ export default function NewOrder({
   // Every saved customer, newest first. The newest few appear as one-tap chips.
   customerNames?: string[]
 }) {
-  const [lines, setLines] = useState<OrderItem[]>([])
-
-  // Always charge the current price, even if it changed after the item was added.
-
-  const items = lines.map((line) => {
-    const product = products.find(({ id }) => id === line.id)
-
-    return product ? { ...line, price: product.price } : line
-  })
+  const [items, setItems] = useState<OrderItem[]>([])
 
   const [search, setSearch] = useState("")
 
@@ -121,13 +117,13 @@ export default function NewOrder({
         product.name.toLowerCase().includes(search.toLowerCase()),
       ),
 
-    [products, search],
+    [search],
   )
 
   // Change an order line's quantity and remove it when it reaches zero.
 
   function updateQuantity(id: string, change: number) {
-    setLines((current) =>
+    setItems((current) =>
       current
 
         .map((item) =>
@@ -140,8 +136,8 @@ export default function NewOrder({
 
   // Add one catalog product or increment its existing order line.
 
-  function addProduct(product: Product) {
-    setLines((current) => {
+  function addProduct(product: (typeof products)[number]) {
+    setItems((current) => {
       const existing = current.find((item) => item.id === product.id)
 
       return existing
@@ -169,7 +165,7 @@ export default function NewOrder({
 
     if (!isCustomAmountValid || !isCustomRefillsValid) return
 
-    setLines((current) => [
+    setItems((current) => [
       ...current,
 
       {
@@ -228,7 +224,7 @@ export default function NewOrder({
   // Clear the current order and restore checkout defaults.
 
   function resetOrder() {
-    setLines([])
+    setItems([])
 
     setCustomAmount("")
 
@@ -245,10 +241,13 @@ export default function NewOrder({
 
   return (
     <main className="page-content order-page">
-      <PageHeading
-        title="New Order"
-        note="Select products, review the order, and collect cash."
-      >
+      <div className="page-heading">
+        <div>
+          <h1 className="f-regular">New Order</h1>
+          <p className="f-regular">
+            Select products, review the order, and collect cash.
+          </p>
+        </div>
         <Button
           variant="outlined"
           startIcon={<RestartAltOutlined />}
@@ -256,7 +255,7 @@ export default function NewOrder({
         >
           Reset order
         </Button>
-      </PageHeading>
+      </div>
 
       <section className="checkout-layout">
         <div className="catalog">
@@ -296,11 +295,11 @@ export default function NewOrder({
               const inOrder =
                 items.find((item) => item.id === product.id)?.quantity ?? 0
 
-              const ProductIcon = productIcon(product.id)
+              const ProductIcon = product.icon
 
               return (
                 <div
-                  className={`product-card ${inOrder ? "selected" : ""}`}
+                  className={`product-card tone-${tones[product.id] ?? "cyan"} ${inOrder ? "selected" : ""}`}
                   key={product.id}
                 >
                   <button
@@ -317,7 +316,7 @@ export default function NewOrder({
                       <strong className="f-semibold">{product.name}</strong>
                       <small className="f-regular">{product.description}</small>
                     </span>
-                    <b className="product-price">{formatPrice(product.price)}</b>
+                    <b className="product-price">₱{product.price}</b>
                   </button>
                   {inOrder > 0 && (
                     <span className="tile-stepper">
@@ -376,7 +375,7 @@ export default function NewOrder({
                 />
                 <Button
                   type="submit"
-                  variant="outlined"
+                  variant="contained"
                   disabled={!isCustomAmountValid || !isCustomRefillsValid}
                   startIcon={<AddCircleOutline />}
                   sx={{ alignSelf: "flex-start" }}
@@ -398,7 +397,7 @@ export default function NewOrder({
             </div>
             <button
               className="text-button f-semibold"
-              onClick={() => setLines([])}
+              onClick={() => setItems([])}
             >
               Clear all
             </button>
@@ -445,7 +444,7 @@ export default function NewOrder({
                       <button
                         aria-label={`Remove ${item.name}`}
                         onClick={() =>
-                          setLines((current) =>
+                          setItems((current) =>
                             current.filter((entry) => entry.id !== item.id),
                           )
                         }
@@ -461,7 +460,7 @@ export default function NewOrder({
             {hasDelivery && (
               <div className="delivery-note f-regular">
                 <LocalShippingOutlined sx={{ fontSize: 16, flexShrink: 0 }} />
-                {deliveryNote(products)}
+                Delivery rate is ₱35 per gallon: ₱30 refill plus ₱5 delivery.
               </div>
             )}
 

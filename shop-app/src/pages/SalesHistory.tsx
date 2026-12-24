@@ -4,8 +4,10 @@ import {
   Alert,
   Button,
   Box,
+  Chip,
   InputAdornment,
   MenuItem,
+  Paper,
   Select,
   Table,
   TableBody,
@@ -14,13 +16,12 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Typography,
 } from "@mui/material"
 
 import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
 import { useConfirm } from "../components/ConfirmProvider"
-
-import { MetricCard, PageHeading, Panel, StatusBadge } from "../components/ui"
 
 import type { SalesRecord } from "../types"
 
@@ -208,34 +209,76 @@ export default function SalesHistory({
 
   return (
     <main className="page-content">
-      <PageHeading
-        title="Sales History"
-        note="Review and search recorded customer transactions."
-      />
+      <div className="page-heading">
+        <div>
+          <h1 className="f-regular">Sales History</h1>
+          <p className="f-regular">
+            Review and search recorded customer transactions.
+          </p>
+        </div>
+      </div>
 
-      <section className="metric-grid three">
-        <MetricCard
-          label="Paid sales"
-          value={currency.format(totalSales)}
-          note="For the selected date range"
-        />
-        <MetricCard
-          label="Paid transactions"
-          value={paidRecords.length}
-          note={`${totalRefills} refills sold`}
-        />
-        <MetricCard
-          label="Average sale"
-          value={currency.format(averageSale)}
-          note="Per paid transaction"
-        />
-      </section>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" },
+          gap: 2,
+        }}
+      >
+        <article className="metric-card">
+          <div>
+            <span className="f-medium">Paid sales</span>
+          </div>
+          <strong className="f-semibold">{currency.format(totalSales)}</strong>
+          <small className="f-regular">For the selected date range</small>
+        </article>
+        <article className="metric-card">
+          <div>
+            <span className="f-medium">Paid transactions</span>
+          </div>
+          <strong className="f-semibold">{paidRecords.length}</strong>
+          <small className="f-regular">{totalRefills} refills sold</small>
+        </article>
+        <article className="metric-card">
+          <div>
+            <span className="f-medium">Average sale</span>
+          </div>
+          <strong className="f-semibold">{currency.format(averageSale)}</strong>
+          <small className="f-regular">Per paid transaction</small>
+        </article>
+      </Box>
 
-      <Panel
-        title="Transactions"
-        note={`${filteredRecords.length} ${filteredRecords.length === 1 ? "record" : "records"}`}
-        flush
-        actions={
+      <Paper
+        variant="outlined"
+        sx={{ overflow: "hidden", borderColor: "var(--line)", borderRadius: 3 }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+
+            flexDirection: { xs: "column", sm: "row" },
+
+            alignItems: { xs: "stretch", sm: "center" },
+
+            justifyContent: "space-between",
+
+            gap: 2,
+
+            p: { xs: 2, sm: 3 },
+          }}
+        >
+          <div>
+            <Typography
+              component="h2"
+              sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}
+            >
+              Transactions
+            </Typography>
+            <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
+              {filteredRecords.length}{" "}
+              {filteredRecords.length === 1 ? "record" : "records"}
+            </Typography>
+          </div>
           <Box
             sx={{
               display: "flex",
@@ -275,8 +318,7 @@ export default function SalesHistory({
               <MenuItem value="week">Last 7 days</MenuItem>
             </Select>
           </Box>
-        }
-      >
+        </Box>
 
         {actionError && (
           <Alert
@@ -295,6 +337,17 @@ export default function SalesHistory({
                   (heading) => (
                     <TableCell
                       key={heading}
+                      sx={{
+                        backgroundColor: "var(--surface-2)",
+
+                        color: "text.secondary",
+
+                        fontSize: 12,
+
+                        fontWeight: 500,
+
+                        whiteSpace: "nowrap",
+                      }}
                       align={heading === "Amount" ? "right" : "left"}
                     >
                       {heading}
@@ -311,12 +364,28 @@ export default function SalesHistory({
                   sx={record.status === "Voided" ? { opacity: 0.55 } : undefined}
                 >
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    {formatDate(record.date)}
-                    <small className="cell-note">{record.time}</small>
+                    <Typography sx={{ color: "text.primary", fontSize: 13 }}>
+                      {formatDate(record.date)}
+                    </Typography>
+                    <Typography sx={{ color: "text.secondary", fontSize: 11 }}>
+                      {record.time}
+                    </Typography>
                   </TableCell>
-                  <TableCell>{record.customer}</TableCell>
-                  <TableCell>{record.refills}</TableCell>
-                  <TableCell align="right" className="amount-cell">
+                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
+                    {record.customer}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
+                    {record.refills}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     <span
                       style={{
                         textDecoration:
@@ -327,15 +396,25 @@ export default function SalesHistory({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={record.status} />
+                    <Chip
+                      size="small"
+                      label={record.status}
+                      color={
+                        record.status === "Unpaid"
+                          ? "warning"
+                          : record.status === "Paid"
+                            ? "primary"
+                            : "default"
+                      }
+                      variant={record.status === "Paid" ? "outlined" : "filled"}
+                    />
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", gap: 1 }}>
                       {record.status === "Unpaid" && (
                         <Button
                           size="small"
-                          variant="outlined"
-                          color="success"
+                          variant="contained"
                           sx={{ whiteSpace: "nowrap" }}
                           onClick={() => void markRecordPaid(record)}
                         >
@@ -380,7 +459,7 @@ export default function SalesHistory({
             </TableBody>
           </Table>
         </TableContainer>
-      </Panel>
+      </Paper>
     </main>
   )
 }

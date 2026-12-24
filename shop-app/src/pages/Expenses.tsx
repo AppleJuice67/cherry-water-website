@@ -5,8 +5,13 @@ import {
   Box,
   Button,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
   MenuItem,
+  Paper,
   Skeleton,
   Table,
   TableBody,
@@ -28,9 +33,7 @@ import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined"
 
 import { useConfirm } from "../components/ConfirmProvider"
 
-import { FormDialog, MetricCard, PageHeading, Panel } from "../components/ui"
-
-import type { AppSettings, ExpenseCategory, ExpenseRecord } from "../types"
+import type { ExpenseCategory, ExpenseRecord } from "../types"
 
 type ExpenseForm = {
   categoryId: string
@@ -47,12 +50,10 @@ const currency = new Intl.NumberFormat("en-PH", {
   currency: "PHP",
 })
 
-// The two bills in the monthly comparison. Settings says which category each one is.
+const utilityCategories = [
+  { id: "water-bill", label: "Water bill", color: "#38bdf8" },
 
-const utilities = [
-  { setting: "waterBillCategoryId", label: "Water bill", color: "#38bdf8" },
-
-  { setting: "electricityBillCategoryId", label: "Electricity bill", color: "#f59e0b" },
+  { id: "electricity-bill", label: "Electricity bill", color: "#f59e0b" },
 ] as const
 
 // Return a local YYYY-MM-DD date for date inputs and same-day comparisons.
@@ -121,10 +122,6 @@ export default function Expenses({
 
   records,
 
-  settings,
-
-  onOpenSettings,
-
   onAddCategory,
 
   onAddExpense,
@@ -138,10 +135,6 @@ export default function Expenses({
   categories: ExpenseCategory[]
 
   records: ExpenseRecord[]
-
-  settings: AppSettings | null
-
-  onOpenSettings: () => void
 
   onAddCategory: (name: string) => Promise<void>
 
@@ -169,16 +162,10 @@ export default function Expenses({
 
   // Ask first, then delete a category; categories with records are refused.
   async function deleteCategory(category: ExpenseCategory) {
-    const inComparison = utilities.some(({ setting }) => settings?.[setting] === category.id)
-
     if (
       !(await confirm({
         title: "Delete this category?",
-        message: `${
-          inComparison
-            ? "The monthly bill comparison uses this category. If you delete it, choose another one in Settings. "
-            : ""
-        }Only categories with no expense records can be deleted.`,
+        message: "Only categories with no expense records can be deleted.",
         details: [{ label: "Category", value: category.name }],
         confirmLabel: "Delete category",
         tone: "danger",
@@ -255,20 +242,6 @@ export default function Expenses({
 
   const recentMonths = getRecentMonths(today)
 
-  const utilityCategories = utilities.flatMap(({ setting, label, color }) => {
-    const id = settings?.[setting]
-
-    return id && categoryNames.has(id) ? [{ id, label, color }] : []
-  })
-
-  // Bills whose category was deleted or never chosen.
-  const missingUtilities = utilities.filter(
-    ({ setting, label }) =>
-      settings &&
-      settings[setting] !== null &&
-      !utilityCategories.some((category) => category.label === label),
-  )
-
   const monthlyUtilityTotals = recentMonths.map((month) => ({
     ...month,
 
@@ -288,7 +261,6 @@ export default function Expenses({
   }))
 
   const maxUtilityTotal = Math.max(
-    0,
     ...monthlyUtilityTotals.flatMap((month) =>
       month.totals.map((category) => category.amount),
     ),
@@ -395,10 +367,14 @@ export default function Expenses({
 
   return (
     <main className="page-content">
-      <PageHeading
-        title="Expenses"
-        note="Record daily purchases and keep expense categories organized."
-      >
+      <div className="page-heading">
+        <div>
+          <h1 className="f-regular">Expenses</h1>
+          <p className="f-regular">
+            Record daily purchases and keep expense categories organized.
+          </p>
+        </div>
+        <div className="page-actions">
           <Button
             variant="outlined"
             startIcon={<CategoryOutlined />}
@@ -417,35 +393,79 @@ export default function Expenses({
           >
             Add expense
           </Button>
-      </PageHeading>
+        </div>
+      </div>
 
-      <section className="metric-grid three">
-        <MetricCard
-          label="Today's expenses"
-          icon={PaymentsOutlined}
-          value={currency.format(todayTotal)}
-          note={`Across ${todayRecords.length} expense records`}
-        />
-        <MetricCard
-          label="All recorded expenses"
-          value={currency.format(totalExpenses)}
-          note={`${records.length} total records`}
-        />
-        <MetricCard
-          label="Expense categories"
-          value={categories.length}
-          note="Add a category for other purchases"
-        />
+      <section className="metric-grid expense-summary">
+        <article className="metric-card">
+          <div>
+            <span className="f-medium">Today's expenses</span>
+            <PaymentsOutlined sx={{ fontSize: 18 }} />
+          </div>
+          <strong className="f-semibold">{currency.format(todayTotal)}</strong>
+          <small className="f-regular">
+            Across {todayRecords.length} expense records
+          </small>
+        </article>
+        <article className="metric-card">
+          <div>
+            <span className="f-medium">All recorded expenses</span>
+          </div>
+          <strong className="f-semibold">
+            {currency.format(totalExpenses)}
+          </strong>
+          <small className="f-regular">{records.length} total records</small>
+        </article>
+        <article className="metric-card">
+          <div>
+            <span className="f-medium">Expense categories</span>
+          </div>
+          <strong className="f-semibold">{categories.length}</strong>
+          <small className="f-regular">
+            Add a category for other purchases
+          </small>
+        </article>
       </section>
 
-      <Panel
-        title="Monthly utility bill comparison"
-        note="Compare recorded water and electricity bills over the last six months."
-        actions={
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, sm: 3 },
+          borderColor: "var(--line)",
+          borderRadius: 3,
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+
+            flexDirection: { xs: "column", sm: "row" },
+
+            alignItems: { xs: "flex-start", sm: "center" },
+
+            justifyContent: "space-between",
+
+            gap: 1.5,
+
+            mb: 3,
+          }}
+        >
+          <div>
+            <Typography
+              component="h2"
+              sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}
+            >
+              Monthly utility bill comparison
+            </Typography>
+            <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
+              Compare recorded water and electricity bills over the last six
+              months.
+            </Typography>
+          </div>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
             {utilityCategories.map((category) => (
               <Box
-                key={category.label}
+                key={category.id}
                 sx={{ display: "flex", alignItems: "center", gap: 0.75 }}
               >
                 <Box
@@ -457,27 +477,13 @@ export default function Expenses({
                     bgcolor: category.color,
                   }}
                 />
-                <Typography sx={{ color: "text.secondary", fontSize: 13 }}>
+                <Typography sx={{ color: "text.secondary", fontSize: 12 }}>
                   {category.label}
                 </Typography>
               </Box>
             ))}
           </Box>
-        }
-      >
-        {missingUtilities.length > 0 && (
-          <Alert
-            severity="warning"
-            action={
-              <Button variant="text" size="small" onClick={onOpenSettings}>
-                Open Settings
-              </Button>
-            }
-          >
-            {missingUtilities.map(({ label }) => label).join(" and ")}: the category used
-            before was deleted. Choose another one to compare it here.
-          </Alert>
-        )}
+        </Box>
         {hasUtilityRecords ? (
           <Box sx={{ overflowX: "auto" }}>
             <Box
@@ -530,7 +536,7 @@ export default function Expenses({
 
                       return (
                         <Box
-                          key={category.label}
+                          key={category.id}
                           title={`${category.label}: ${currency.format(category.amount)}`}
                           aria-label={`${month.label} ${category.label}: ${currency.format(category.amount)}`}
                           sx={{
@@ -562,7 +568,7 @@ export default function Expenses({
                   <Box sx={{ width: "100%", textAlign: "center" }}>
                     {month.totals.map((category) => (
                       <Typography
-                        key={category.label}
+                        key={category.id}
                         sx={{
                           color: "text.secondary",
                           fontSize: 10,
@@ -590,17 +596,29 @@ export default function Expenses({
             monthly comparison.
           </Typography>
         )}
-      </Panel>
+      </Paper>
 
-      <Panel
-        title="Expense records"
-        note={
-          isLoading
-            ? "Loading expenses..."
-            : `${records.length} ${records.length === 1 ? "record" : "records"}`
-        }
-        flush
+      <Paper
+        variant="outlined"
+        sx={{ overflow: "hidden", borderColor: "var(--line)", borderRadius: 3 }}
       >
+        <div className="table-title">
+          <div>
+            <Typography
+              component="h2"
+              sx={{ color: "text.primary", fontSize: 16, fontWeight: 600 }}
+            >
+              Expense records
+            </Typography>
+            <Typography sx={{ mt: 0.5, color: "text.secondary", fontSize: 12 }}>
+              {isLoading
+                ? "Loading expenses..."
+                : `${records.length} ${
+                    records.length === 1 ? "record" : "records"
+                  }`}
+            </Typography>
+          </div>
+        </div>
         <TableContainer sx={{ maxHeight: 560 }}>
           <Table stickyHeader aria-label="Expense records">
             <TableHead>
@@ -609,11 +627,20 @@ export default function Expenses({
                   <TableCell
                     key={heading}
                     align={heading === "Amount" ? "right" : "left"}
+                    sx={{
+                      backgroundColor: "var(--surface-2)",
+                      color: "text.secondary",
+                      fontSize: 12,
+                      fontWeight: 500,
+                    }}
                   >
                     {heading}
                   </TableCell>
                 ))}
-                <TableCell align="right" sx={{ width: 64 }}>
+                <TableCell
+                  align="right"
+                  sx={{ width: 64, backgroundColor: "var(--surface-2)" }}
+                >
                   <span className="visually-hidden">Actions</span>
                 </TableCell>
               </TableRow>
@@ -621,10 +648,30 @@ export default function Expenses({
             <TableBody>
               {records.map((record) => (
                 <TableRow key={record.id} hover>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(record.date)}</TableCell>
-                  <TableCell>{categoryNames.get(record.categoryId) ?? "Uncategorized"}</TableCell>
-                  <TableCell sx={{ color: "text.secondary" }}>{record.note || "—"}</TableCell>
-                  <TableCell align="right" className="amount-cell">
+                  <TableCell
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {formatDate(record.date)}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.primary", fontSize: 13 }}>
+                    {categoryNames.get(record.categoryId) ?? "Uncategorized"}
+                  </TableCell>
+                  <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
+                    {record.note || "—"}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{
+                      color: "text.primary",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {currency.format(record.amount)}
                   </TableCell>
                   <TableCell align="right">
@@ -659,18 +706,33 @@ export default function Expenses({
             ))}
           </Box>
         )}
-      </Panel>
+      </Paper>
 
-      <Panel title="Categories">
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, sm: 3 },
+          borderColor: "var(--line)",
+          borderRadius: 3,
+        }}
+      >
+        <Typography
+          component="h2"
+          sx={{ mb: 1.5, color: "text.primary", fontSize: 16, fontWeight: 600 }}
+        >
+          Categories
+        </Typography>
         <div className="expense-category-list">
           {categories.map((category) => (
             <Chip
               key={category.id}
               label={category.name}
+              variant="outlined"
               onDelete={() => void deleteCategory(category)}
               deleteIcon={
                 <DeleteOutlined aria-label={`Delete ${category.name}`} />
               }
+              sx={{ height: 40, fontSize: 14 }}
             />
           ))}
         </div>
@@ -683,16 +745,24 @@ export default function Expenses({
             {deleteError}
           </Alert>
         )}
-      </Panel>
+      </Paper>
 
-      <FormDialog
+      <Dialog
         open={expenseDialogOpen}
-        title="Add expense"
-        submitLabel="Save expense"
-        error={error}
-        onSubmit={submitExpense}
         onClose={() => setExpenseDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
       >
+        <form onSubmit={submitExpense}>
+          <DialogTitle>Add expense</DialogTitle>
+          <DialogContent
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              pt: "8px !important",
+            }}
+          >
             <TextField
               select
               required
@@ -737,16 +807,30 @@ export default function Expenses({
               }
               placeholder="e.g. 1 liter for cleaning"
             />
-      </FormDialog>
+            {error && (
+              <Typography color="error" role="alert" sx={{ fontSize: 13 }}>
+                {error}
+              </Typography>
+            )}
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button onClick={() => setExpenseDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="contained">
+              Save expense
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
 
-      <FormDialog
+      <Dialog
         open={categoryDialogOpen}
-        title="Add expense category"
-        submitLabel="Add category"
-        error={error}
-        onSubmit={submitCategory}
         onClose={() => setCategoryDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
       >
+        <form onSubmit={submitCategory}>
+          <DialogTitle>Add expense category</DialogTitle>
+          <DialogContent sx={{ pt: "8px !important" }}>
             <TextField
               autoFocus
               fullWidth
@@ -756,7 +840,24 @@ export default function Expenses({
               onChange={(event) => setCategoryName(event.target.value)}
               helperText={`Existing categories: ${categories.map((category) => category.name).join(", ") || "none"}`}
             />
-      </FormDialog>
+            {error && (
+              <Typography
+                color="error"
+                role="alert"
+                sx={{ mt: 1, fontSize: 13 }}
+              >
+                {error}
+              </Typography>
+            )}
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button onClick={() => setCategoryDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="contained">
+              Add category
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
     </main>
   )
 }

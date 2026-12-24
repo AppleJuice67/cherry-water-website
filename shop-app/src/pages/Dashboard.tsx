@@ -12,8 +12,6 @@ import dayjs from "dayjs"
 
 import type { DashboardRange } from "../api/dashboard"
 
-import { MetricCard, PageHeading, StatusBadge } from "../components/ui"
-
 import { metrics } from "../data/dashboardData"
 
 import { getMonthlySales, getWeeklySales } from "../data/salesSummaries"
@@ -65,7 +63,7 @@ function KeptRing({ percent }: { percent: number }) {
         cy="44"
         r="34"
         fill="none"
-        stroke="var(--hero-text)"
+        stroke="var(--accent)"
         strokeWidth="9"
         strokeLinecap="round"
         strokeDasharray={`${(circumference * shownPercent) / 100} ${circumference}`}
@@ -79,7 +77,7 @@ function KeptRing({ percent }: { percent: number }) {
         fill="var(--hero-text)"
         fontSize="17"
         fontWeight="700"
-        fontFamily="Inter Tight, sans-serif"
+        fontFamily="Space Grotesk, sans-serif"
       >
         {percent}%
       </text>
@@ -263,10 +261,14 @@ export default function Dashboard({
 
   return (
     <main className="page-content">
-      <PageHeading
-        title="Dashboard"
-        note={`A clear view of your station’s business ${periodLabel}.`}
-      >
+      <div className="page-heading">
+        <div>
+          <h1 className="f-regular">Dashboard</h1>
+          <p className="f-regular">
+            A clear view of your station’s business {periodLabel}.
+          </p>
+        </div>
+        <div className="page-actions">
           <ToggleButtonGroup
             exclusive
             size="small"
@@ -328,20 +330,23 @@ export default function Dashboard({
           >
             New Order
           </Button>
-      </PageHeading>
+        </div>
+      </div>
 
       <section className="metric-grid">
         {dashboardMetrics.map((metric) => (
-          <MetricCard
+          <article
+            className={`metric-card ${metric.dark ? "dark" : ""}`}
             key={metric.label}
-            label={metric.label}
-            icon={metric.icon}
-            value={metric.value}
-            note={metric.detail}
-            dark={metric.dark}
           >
+            <div>
+              <span className="f-medium">{metric.label}</span>
+              <metric.icon sx={{ fontSize: 18 }} />
+            </div>
+            <strong className="f-semibold">{metric.value}</strong>
+            <small className="f-regular">{metric.detail}</small>
             {metric.dark && <KeptRing percent={keptPercent} />}
-          </MetricCard>
+          </article>
         ))}
       </section>
 
@@ -451,7 +456,7 @@ export default function Dashboard({
                 <strong className="f-medium amount">
                   {currency.format(record.amount)}
                 </strong>
-                <StatusBadge status={record.status} />
+                <em className="f-medium">{record.status}</em>
               </div>
             ))}
             {recentTransactions.length === 0 && (

@@ -1,12 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 
+import { Skeleton } from "@mui/material"
+
 import AppLayout from "./components/AppLayout"
 
-import { LoadError, LoadingPage } from "./components/ui"
-
-import { loadProducts, loadSettings } from "./db/service"
-
-import NewOrder from "./pages/NewOrder"
+import Dashboard from "./pages/Dashboard"
 
 import {
   getDashboardData,
@@ -44,26 +42,22 @@ import { getCustomerNames } from "./data/salesSummaries"
 import { useToday } from "./hooks/useToday"
 
 import type {
-  AppSettings,
   ExpenseCategory,
   ExpenseRecord,
   InventoryCategory,
   InventoryItem,
   OrderItem,
   Page,
-  Product,
   SalesRecord,
 } from "./types"
-
-const Dashboard = lazy(() => import("./pages/Dashboard"))
 
 const Expenses = lazy(() => import("./pages/Expenses"))
 
 const Inventory = lazy(() => import("./pages/Inventory"))
 
-const SalesHistory = lazy(() => import("./pages/SalesHistory"))
+const NewOrder = lazy(() => import("./pages/NewOrder"))
 
-const Settings = lazy(() => import("./pages/Settings"))
+const SalesHistory = lazy(() => import("./pages/SalesHistory"))
 
 const pageRoutes: Record<Page, string> = {
   Dashboard: "dashboard",
@@ -75,8 +69,6 @@ const pageRoutes: Record<Page, string> = {
   Inventory: "inventory",
 
   Expenses: "expenses",
-
-  Settings: "settings",
 }
 
 // Resolve known hash routes so the active page survives reloads and supports direct links.
@@ -87,7 +79,7 @@ function getPageFromHash(): Page {
   return (
     Object.entries(pageRoutes).find(
       ([, path]) => path === route,
-    )?.[0] as Page | undefined ?? "New Order"
+    )?.[0] as Page | undefined ?? "Dashboard"
   )
 }
 
@@ -115,14 +107,6 @@ export default function App() {
   const [salesError, setSalesError] = useState("")
 
   const [salesLoadAttempt, setSalesLoadAttempt] = useState(0)
-
-  const [products, setProducts] = useState<Product[] | null>(null)
-
-  const [productsError, setProductsError] = useState("")
-
-  const [productsLoadAttempt, setProductsLoadAttempt] = useState(0)
-
-  const [settings, setSettings] = useState<AppSettings | null>(null)
 
   const [inventoryCategories, setInventoryCategories] =
     useState<InventoryCategory[]>([])
@@ -172,14 +156,6 @@ export default function App() {
 
     return () => window.removeEventListener("hashchange", syncPageFromHash)
   }, [])
-
-  // Start every page at the top, not where the last one was scrolled to.
-
-  useEffect(() => {
-    // Keep the braces: scrollTo returns a promise in newer browsers, and React would
-    // take a returned value for a clean-up function.
-    window.scrollTo(0, 0)
-  }, [page])
 
   // Change the hash so navigation is shareable and browser history works.
 
@@ -236,35 +212,6 @@ export default function App() {
     return () => controller.abort()
   }, [page, dashboardLoadAttempt, dashboardRange, dashboardDate, today])
 
-  // Read the products and prices each time New Order is opened, so a price changed in
-  // Settings is used right away.
-
-  useEffect(() => {
-    if (page !== "New Order") return
-
-    let active = true
-
-    setProductsError("")
-
-    loadProducts()
-
-      .then((loaded) => {
-        if (active) setProducts(loaded)
-      })
-
-      .catch((error: unknown) => {
-        if (active) {
-          setProductsError(
-            error instanceof Error ? error.message : "Could not load the products.",
-          )
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [page, productsLoadAttempt])
-
   // Load the full saved transaction list when Sales History becomes active.
 
   useEffect(() => {
@@ -297,7 +244,7 @@ export default function App() {
     return () => controller.abort()
   }, [page, salesLoadAttempt])
 
-  // Refresh stock and categories whenever Inventory is opened.
+  // Refresh stock and categories from SQLite whenever Inventory is opened.
 
   useEffect(() => {
     if (page !== "Inventory") return
@@ -308,11 +255,9 @@ export default function App() {
 
     setInventoryError("")
 
-    Promise.all([getInventory(controller.signal), loadSettings()])
+    getInventory(controller.signal)
 
-      .then(([{ categories, items }, loadedSettings]) => {
-        setSettings(loadedSettings)
-
+      .then(({ categories, items }) => {
         setInventoryCategories(categories)
 
         setInventoryItems(items)
@@ -344,11 +289,9 @@ export default function App() {
 
     setExpensesError("")
 
-    Promise.all([getExpenses(controller.signal), loadSettings()])
+    getExpenses(controller.signal)
 
-      .then(([{ categories, records }, loadedSettings]) => {
-        setSettings(loadedSettings)
-
+      .then(({ categories, records }) => {
         setExpenseCategories(categories)
 
         setExpenseRecords(records)
@@ -376,17 +319,9 @@ export default function App() {
     customer: string,
     paid: boolean,
   ) {
-    try {
-      const sale = await createSale({ items, customer, paid })
+    const sale = await createSale({ items, customer, paid })
 
-      setSalesRecords((current) => [sale, ...current])
-    } catch (error) {
-      // The order may have been refused because a price changed in another tab. Show
-      // the current prices, so the cashier can check the new total.
-      setProducts(await loadProducts().catch(() => products))
-
-      throw error
-    }
+    setSalesRecords((current) => [sale, ...current])
   }
 
   // Persist a new inventory item before adding it to the current view.
@@ -493,19 +428,40 @@ export default function App() {
   }
 
   return (
-    <AppLayout page={page} today={today} onNavigate={navigateToPage}>
+    <AppLayout page={page} onNavigate={navigateToPage}>
       <Suspense
-        fallback={<LoadingPage />}
+        fallback={
+          <main className="page-content" role="status">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} variant="rounded" height={48} />
+            ))}
+          </main>
+        }
       >
         <div key={page} className="page-enter">
         {page === "Dashboard" ? (
           isDashboardLoading ? (
-            <LoadingPage />
+            <main className="page-content" role="status">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
+            </main>
           ) : dashboardError ? (
-            <LoadError
-              message={dashboardError}
-              onRetry={() => setDashboardLoadAttempt((attempt) => attempt + 1)}
-            />
+            <main className="page-content">
+              <p role="alert">{dashboardError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => {
+                  setDashboardError("")
+
+                  setIsDashboardLoading(true)
+
+                  setDashboardLoadAttempt((attempt) => attempt + 1)
+                }}
+              >
+                Try again
+              </button>
+            </main>
           ) : dashboardData ? (
             <Dashboard
               onNewOrder={() => navigateToPage("New Order")}
@@ -522,28 +478,33 @@ export default function App() {
             />
           ) : null
         ) : page === "New Order" ? (
-          productsError ? (
-            <LoadError
-              message={productsError}
-              onRetry={() => setProductsLoadAttempt((attempt) => attempt + 1)}
-            />
-          ) : products ? (
-            <NewOrder
-              products={products}
-              onCompleteOrder={completeOrder}
-              customerNames={getCustomerNames(salesRecords)}
-            />
-          ) : (
-            <LoadingPage />
-          )
+          <NewOrder
+            onCompleteOrder={completeOrder}
+            customerNames={getCustomerNames(salesRecords)}
+          />
         ) : page === "Sales History" ? (
           isSalesLoading ? (
-            <LoadingPage />
+            <main className="page-content" role="status">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
+            </main>
           ) : salesError ? (
-            <LoadError
-              message={salesError}
-              onRetry={() => setSalesLoadAttempt((attempt) => attempt + 1)}
-            />
+            <main className="page-content">
+              <p role="alert">{salesError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => {
+                  setSalesError("")
+
+                  setIsSalesLoading(true)
+
+                  setSalesLoadAttempt((attempt) => attempt + 1)
+                }}
+              >
+                Try again
+              </button>
+            </main>
           ) : (
             <SalesHistory
               records={salesRecords}
@@ -555,17 +516,31 @@ export default function App() {
           )
         ) : page === "Inventory" ? (
           isInventoryLoading ? (
-            <LoadingPage />
+            <main className="page-content" role="status">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
+            </main>
           ) : inventoryError ? (
-            <LoadError
-              message={inventoryError}
-              onRetry={() => setInventoryLoadAttempt((attempt) => attempt + 1)}
-            />
+            <main className="page-content">
+              <p role="alert">{inventoryError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => {
+                  setInventoryError("")
+
+                  setIsInventoryLoading(true)
+
+                  setInventoryLoadAttempt((attempt) => attempt + 1)
+                }}
+              >
+                Try again
+              </button>
+            </main>
           ) : (
             <Inventory
               items={inventoryItems}
               categories={inventoryCategories}
-              containerItemId={settings?.containerItemId ?? null}
               onAddItem={addInventoryItem}
               onAddCategory={addInventoryCategory}
               onUpdateQuantity={updateInventoryQuantity}
@@ -573,19 +548,26 @@ export default function App() {
               onDeleteCategory={removeInventoryCategory}
             />
           )
-        ) : page === "Settings" ? (
-          <Settings />
         ) : expensesError ? (
-          <LoadError
-            message={expensesError}
-            onRetry={() => setExpensesLoadAttempt((attempt) => attempt + 1)}
-          />
+          <main className="page-content">
+            <p role="alert">{expensesError}</p>
+            <button
+              className="text-button f-semibold"
+              onClick={() => {
+                setExpensesError("")
+
+                setIsExpensesLoading(true)
+
+                setExpensesLoadAttempt((attempt) => attempt + 1)
+              }}
+            >
+              Try again
+            </button>
+          </main>
         ) : (
           <Expenses
             categories={expenseCategories}
             records={expenseRecords}
-            settings={settings}
-            onOpenSettings={() => navigateToPage("Settings")}
             onAddCategory={addExpenseCategory}
             onAddExpense={addExpense}
             onDeleteCategory={removeExpenseCategory}

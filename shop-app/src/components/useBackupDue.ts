@@ -8,8 +8,7 @@ export function useBackupDue() {
   const [state, setState] = useState<{
     reminder: BackupReminder
     lastBackupAt: string | null
-    changesSince: string | null
-  }>({ reminder: null, lastBackupAt: null, changesSince: null })
+  }>({ reminder: null, lastBackupAt: null })
 
   useEffect(() => {
     let active = true
@@ -19,11 +18,7 @@ export function useBackupDue() {
         const status = await getBackupStatus()
 
         if (active) {
-          setState({
-            reminder: backupReminder(status),
-            lastBackupAt: status.lastBackupAt,
-            changesSince: status.changesSince ?? status.lastChangeAt,
-          })
+          setState({ reminder: backupReminder(status), lastBackupAt: status.lastBackupAt })
         }
       } catch {
         // If storage is unavailable there is nothing to remind about.

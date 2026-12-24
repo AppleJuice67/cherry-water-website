@@ -1,4 +1,4 @@
-export type Page = "Dashboard" | "New Order" | "Sales History" | "Inventory" | "Expenses" | "Settings";
+export type Page = "Dashboard" | "New Order" | "Sales History" | "Inventory" | "Expenses";
 
 export type Product = {
   id: string;
