@@ -1,9 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useMemo, useRef, useState, type FormEvent } from "react"
+
+import { TransitionGroup } from "react-transition-group"
 
 import {
   Alert,
   Autocomplete,
   Button,
+  Collapse,
+  Fade,
   InputAdornment,
   Snackbar,
   TextField,
@@ -27,7 +31,13 @@ import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined"
 
 import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
-import { useCountUp } from "../hooks/useCountUp"
+import CountUp from "../components/CountUp"
+
+import OrderDone, { type DoneOrder } from "../components/OrderDone"
+
+import RollingNumber from "../components/RollingNumber"
+
+import { flyDrop, prefersReducedMotion } from "../motion/motion"
 
 import { products } from "../data/orderData"
 
@@ -44,6 +54,8 @@ const tones: Record<string, "cyan" | "amber" | "slate"> = {
 }
 
 const cashShortcuts = [50, 100, 200, 500, 1000]
+
+const pesos = (value: number) => `₱${value.toFixed(2)}`
 
 // Build an order from the product catalog and collect cash payment details.
 
@@ -79,6 +91,15 @@ export default function NewOrder({
 
   const [completedMessage, setCompletedMessage] = useState("")
 
+  // The water that fills the order panel after a save. The order stays here while it
+  // fades out, so the words do not disappear first.
+
+  const [doneOrder, setDoneOrder] = useState<DoneOrder | null>(null)
+
+  const [showDone, setShowDone] = useState(false)
+
+  const orderCountRef = useRef<HTMLParagraphElement>(null)
+
   const subtotal = items.reduce(
     (total, item) => total + (item.totalAmount ?? item.price * item.quantity),
 
@@ -88,10 +109,6 @@ export default function NewOrder({
   const cashReceived = cash ?? subtotal
 
   const change = Math.max(cashReceived - subtotal, 0)
-
-  const shownTotal = useCountUp(subtotal)
-
-  const shownChange = useCountUp(change)
 
   const hasDelivery = items.some((item) => item.id === "delivery")
 
@@ -120,6 +137,14 @@ export default function NewOrder({
     [search],
   )
 
+  // Send a drop to the order, and clear away the last order's water if it is still there.
+
+  function showAdded(from: Element) {
+    setShowDone(false)
+
+    flyDrop(from, orderCountRef.current)
+  }
+
   // Change an order line's quantity and remove it when it reaches zero.
 
   function updateQuantity(id: string, change: number) {
@@ -136,7 +161,9 @@ export default function NewOrder({
 
   // Add one catalog product or increment its existing order line.
 
-  function addProduct(product: (typeof products)[number]) {
+  function addProduct(product: (typeof products)[number], from: Element) {
+    showAdded(from)
+
     setItems((current) => {
       const existing = current.find((item) => item.id === product.id)
 
@@ -164,6 +191,8 @@ export default function NewOrder({
     event.preventDefault()
 
     if (!isCustomAmountValid || !isCustomRefillsValid) return
+
+    showAdded(event.currentTarget)
 
     setItems((current) => [
       ...current,
@@ -204,6 +233,12 @@ export default function NewOrder({
       )
 
       resetOrder()
+
+      if (!prefersReducedMotion()) {
+        setDoneOrder({ paid, change: paid ? changeDue : 0 })
+
+        setShowDone(true)
+      }
 
       setCompletedMessage(
         paid
@@ -304,10 +339,15 @@ export default function NewOrder({
                 >
                   <button
                     className="product-main"
-                    onClick={() => addProduct(product)}
+                    onClick={(event) =>
+                      addProduct(
+                        product,
+                        event.currentTarget.querySelector("i") ?? event.currentTarget,
+                      )
+                    }
                   >
                     <span className="product-status">
-                      <i>
+                      <i key={inOrder}>
                         <ProductIcon sx={{ fontSize: 24 }} />
                       </i>
                       {!inOrder && <AddCircleOutline sx={{ fontSize: 24 }} />}
@@ -326,10 +366,14 @@ export default function NewOrder({
                       >
                         <RemoveOutlined />
                       </button>
-                      <b key={inOrder}>{inOrder}</b>
+                      <RollingNumber value={inOrder} />
                       <button
                         aria-label={`Increase ${product.name}`}
-                        onClick={() => updateQuantity(product.id, 1)}
+                        onClick={(event) => {
+                          showAdded(event.currentTarget)
+
+                          updateQuantity(product.id, 1)
+                        }}
                       >
                         <AddOutlined />
                       </button>
@@ -391,7 +435,7 @@ export default function NewOrder({
           <div className="order-heading">
             <div>
               <h2 className="f-semibold">Current order</h2>
-              <p className="f-regular">
+              <p ref={orderCountRef} className="order-count f-regular">
                 {items.length} products · {itemCount} items
               </p>
             </div>
@@ -410,51 +454,55 @@ export default function NewOrder({
                   Select a product to begin this order.
                 </p>
               )}
-              {items.map((item) => (
-                <div className="order-item" key={item.id}>
-                  <strong className="f-semibold">{item.name}</strong>
-                  <small className="f-regular">
-                    {item.totalAmount === undefined
-                      ? `₱${item.price.toFixed(2)} each`
-                      : `${item.quantity} refills · total charge`}
-                  </small>
-                  <div className="quantity-row">
-                    <span className="quantity-control">
-                      <button
-                        aria-label={`Decrease ${item.name} quantity`}
-                        onClick={() => updateQuantity(item.id, -1)}
-                      >
-                        <RemoveOutlined />
-                      </button>
-                      <b className="f-semibold">{item.quantity}</b>
-                      <button
-                        aria-label={`Increase ${item.name} quantity`}
-                        onClick={() => updateQuantity(item.id, 1)}
-                      >
-                        <AddCircleOutline />
-                      </button>
-                    </span>
-                    <span className="item-total">
-                      <b className="f-semibold">
-                        ₱
-                        {(
-                          item.totalAmount ?? item.price * item.quantity
-                        ).toFixed(2)}
-                      </b>
-                      <button
-                        aria-label={`Remove ${item.name}`}
-                        onClick={() =>
-                          setItems((current) =>
-                            current.filter((entry) => entry.id !== item.id),
-                          )
-                        }
-                      >
-                        <DeleteOutline sx={{ fontSize: 18 }} />
-                      </button>
-                    </span>
-                  </div>
-                </div>
-              ))}
+              <TransitionGroup component={null}>
+                {items.map((item) => (
+                  <Collapse key={item.id} timeout={{ enter: 240, exit: 170 }}>
+                    <div className="order-item">
+                      <strong className="f-semibold">{item.name}</strong>
+                      <small className="f-regular">
+                        {item.totalAmount === undefined
+                          ? `₱${item.price.toFixed(2)} each`
+                          : `${item.quantity} refills · total charge`}
+                      </small>
+                      <div className="quantity-row">
+                        <span className="quantity-control">
+                          <button
+                            aria-label={`Decrease ${item.name} quantity`}
+                            onClick={() => updateQuantity(item.id, -1)}
+                          >
+                            <RemoveOutlined />
+                          </button>
+                          <RollingNumber className="f-semibold" value={item.quantity} />
+                          <button
+                            aria-label={`Increase ${item.name} quantity`}
+                            onClick={() => updateQuantity(item.id, 1)}
+                          >
+                            <AddCircleOutline />
+                          </button>
+                        </span>
+                        <span className="item-total">
+                          <b className="f-semibold">
+                            ₱
+                            {(
+                              item.totalAmount ?? item.price * item.quantity
+                            ).toFixed(2)}
+                          </b>
+                          <button
+                            aria-label={`Remove ${item.name}`}
+                            onClick={() =>
+                              setItems((current) =>
+                                current.filter((entry) => entry.id !== item.id),
+                              )
+                            }
+                          >
+                            <DeleteOutline sx={{ fontSize: 18 }} />
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+                  </Collapse>
+                ))}
+              </TransitionGroup>
             </div>
 
             {hasDelivery && (
@@ -485,7 +533,9 @@ export default function NewOrder({
           <div className="order-footer">
             <div className="total">
               <span className="f-semibold">Total</span>
-              <strong className="f-semibold">₱{shownTotal.toFixed(2)}</strong>
+              <strong className="f-semibold">
+                <CountUp value={subtotal} format={pesos} />
+              </strong>
             </div>
 
             <div className="payment">
@@ -524,7 +574,9 @@ export default function NewOrder({
                 </div>
                 <div className="change">
                   <span className="f-medium">Change</span>
-                  <strong>₱{shownChange.toFixed(2)}</strong>
+                  <strong>
+                    <CountUp value={change} format={pesos} />
+                  </strong>
                 </div>
               </div>
 
@@ -570,6 +622,13 @@ export default function NewOrder({
               )}
             </div>
           </div>
+          <Fade in={showDone} timeout={{ enter: 0, exit: 160 }} unmountOnExit>
+            <div>
+              {doneOrder && (
+                <OrderDone order={doneOrder} onEnd={() => setShowDone(false)} />
+              )}
+            </div>
+          </Fade>
         </aside>
       </section>
       <Snackbar

@@ -12,6 +12,7 @@ import "@fontsource/space-grotesk/700.css"
 import App from "./App"
 import { ConfirmProvider } from "./components/ConfirmProvider"
 import "./index.css"
+import { startTapRipples } from "./motion/motion"
 import { ThemeModeProvider } from "./theme/ThemeModeProvider"
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -27,6 +28,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </ThemeModeProvider>
   </React.StrictMode>,
 )
+
+startTapRipples()
 
 const splash = document.getElementById("splash")
 

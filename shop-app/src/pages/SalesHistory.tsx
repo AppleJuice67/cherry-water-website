@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 
 import {
   Alert,
@@ -23,6 +23,12 @@ import SearchOutlined from "@mui/icons-material/SearchOutlined"
 
 import { useConfirm } from "../components/ConfirmProvider"
 
+import CountUp from "../components/CountUp"
+
+import { flashElement, popElement } from "../motion/motion"
+
+import { useOnChange } from "../motion/useMotion"
+
 import type { SalesRecord } from "../types"
 
 type DateFilter = "all" | "today" | "week"
@@ -44,6 +50,33 @@ function formatDate(date: string) {
 
     timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`))
+}
+
+// Show a sale's status, and point it out when it changes.
+
+function StatusChip({ status }: { status: SalesRecord["status"] }) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useOnChange(status, () => {
+    popElement(ref.current)
+
+    flashElement(
+      ref.current?.closest("tr") ?? null,
+      status === "Paid" ? "var(--ok-bg)" : "var(--surface-2)",
+    )
+  })
+
+  return (
+    <Chip
+      ref={ref}
+      size="small"
+      label={status}
+      color={
+        status === "Unpaid" ? "warning" : status === "Paid" ? "primary" : "default"
+      }
+      variant={status === "Paid" ? "outlined" : "filled"}
+    />
+  )
 }
 
 // Search and filter saved sales, then summarize the matching paid transactions.
@@ -229,21 +262,27 @@ export default function SalesHistory({
           <div>
             <span className="f-medium">Paid sales</span>
           </div>
-          <strong className="f-semibold">{currency.format(totalSales)}</strong>
+          <strong className="f-semibold">
+            <CountUp value={totalSales} format={currency.format} />
+          </strong>
           <small className="f-regular">For the selected date range</small>
         </article>
         <article className="metric-card">
           <div>
             <span className="f-medium">Paid transactions</span>
           </div>
-          <strong className="f-semibold">{paidRecords.length}</strong>
+          <strong className="f-semibold">
+            <CountUp value={paidRecords.length} format={(count) => count.toFixed(0)} />
+          </strong>
           <small className="f-regular">{totalRefills} refills sold</small>
         </article>
         <article className="metric-card">
           <div>
             <span className="f-medium">Average sale</span>
           </div>
-          <strong className="f-semibold">{currency.format(averageSale)}</strong>
+          <strong className="f-semibold">
+            <CountUp value={averageSale} format={currency.format} />
+          </strong>
           <small className="f-regular">Per paid transaction</small>
         </article>
       </Box>
@@ -361,7 +400,10 @@ export default function SalesHistory({
                 <TableRow
                   key={record.id}
                   hover
-                  sx={record.status === "Voided" ? { opacity: 0.55 } : undefined}
+                  sx={{
+                    opacity: record.status === "Voided" ? 0.55 : 1,
+                    transition: "opacity 0.3s ease",
+                  }}
                 >
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
                     <Typography sx={{ color: "text.primary", fontSize: 13 }}>
@@ -396,18 +438,7 @@ export default function SalesHistory({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Chip
-                      size="small"
-                      label={record.status}
-                      color={
-                        record.status === "Unpaid"
-                          ? "warning"
-                          : record.status === "Paid"
-                            ? "primary"
-                            : "default"
-                      }
-                      variant={record.status === "Paid" ? "outlined" : "filled"}
-                    />
+                    <StatusChip status={record.status} />
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", gap: 1 }}>
