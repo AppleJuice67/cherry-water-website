@@ -74,6 +74,8 @@ export default function Inventory({
 
   categories,
 
+  containerItemId,
+
   onAddItem,
 
   onAddCategory,
@@ -87,6 +89,9 @@ export default function Inventory({
   items: InventoryItem[]
 
   categories: InventoryCategory[]
+
+  // The item that goes down when a container is sold.
+  containerItemId: string | null
 
   onAddItem: (item: Omit<InventoryItem, "id">) => Promise<void>
 
@@ -125,7 +130,9 @@ export default function Inventory({
       !(await confirm({
         title: "Delete this item?",
         message:
-          "It will be removed from your inventory. Past sales are not affected.",
+          item.id === containerItemId
+            ? "Containers you sell are taken from this item. If you delete it, choose another one in Prices & settings. Past sales are not affected."
+            : "It will be removed from your inventory. Past sales are not affected.",
         details: [{ label: "Item", value: item.name }],
         confirmLabel: "Delete item",
         tone: "danger",

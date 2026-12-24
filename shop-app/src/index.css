@@ -287,6 +287,13 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 .MuiIconButton-root:active { transform: scale(0.88); }
 .MuiButton-root.MuiButton-root { transition: transform 0.12s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease; }
 
+/* Prices & settings window */
+.settings-form { display: flex; min-height: 0; flex-direction: column; }
+.price-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.price-row:last-child { border-bottom: 0; }
+.price-row label { display: flex; min-width: 0; flex-direction: column; gap: 2px; }.price-row label strong { font-size: 14px; font-weight: 600; line-height: 1.3; }.price-row label span { color: var(--muted); font-size: 13px; }
+.price-row .MuiTextField-root { width: 124px; flex-shrink: 0; }.price-row input { font-weight: 600; text-align: right; }
+
 /* The ripple of a tap. motion.ts plays it from the spot that was touched. */
 .product-main, .chip-button, .cash-shortcuts button, .nav-pill, .complete-button, .to-be-paid-button,
 .quantity-control button, .item-total button, .tile-stepper button, .backup-banner button, .start-banner button { position: relative; }

@@ -27,6 +27,8 @@ import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined"
 
 import RemoveOutlined from "@mui/icons-material/RemoveOutlined"
 
+import EditOutlined from "@mui/icons-material/EditOutlined"
+
 import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined"
 
 import SearchOutlined from "@mui/icons-material/SearchOutlined"
@@ -39,9 +41,11 @@ import RollingNumber from "../components/RollingNumber"
 
 import { flyDrop, prefersReducedMotion } from "../motion/motion"
 
-import { products } from "../data/orderData"
+import { deliveryNote, formatPrice } from "../data/prices"
 
-import type { OrderItem } from "../types"
+import { productIcon } from "../data/productIcons"
+
+import type { OrderItem, Product } from "../types"
 
 // Icon color per product, so pickup, delivery, and containers are easy to tell apart.
 
@@ -60,9 +64,13 @@ const pesos = (value: number) => `₱${value.toFixed(2)}`
 // Build an order from the product catalog and collect cash payment details.
 
 export default function NewOrder({
+  products,
   onCompleteOrder,
+  onEditPrices,
   customerNames = [],
 }: {
+  products: Product[]
+  onEditPrices: () => void
   onCompleteOrder: (
     items: OrderItem[],
     customer: string,
@@ -71,7 +79,15 @@ export default function NewOrder({
   // Every saved customer, newest first. The newest few appear as one-tap chips.
   customerNames?: string[]
 }) {
-  const [items, setItems] = useState<OrderItem[]>([])
+  const [lines, setLines] = useState<OrderItem[]>([])
+
+  // Always charge the current price, even if it changed after the item was added.
+
+  const items = lines.map((line) => {
+    const product = products.find(({ id }) => id === line.id)
+
+    return product ? { ...line, price: product.price } : line
+  })
 
   const [search, setSearch] = useState("")
 
@@ -134,7 +150,7 @@ export default function NewOrder({
         product.name.toLowerCase().includes(search.toLowerCase()),
       ),
 
-    [search],
+    [products, search],
   )
 
   // Send a drop to the order, and clear away the last order's water if it is still there.
@@ -148,7 +164,7 @@ export default function NewOrder({
   // Change an order line's quantity and remove it when it reaches zero.
 
   function updateQuantity(id: string, change: number) {
-    setItems((current) =>
+    setLines((current) =>
       current
 
         .map((item) =>
@@ -161,10 +177,10 @@ export default function NewOrder({
 
   // Add one catalog product or increment its existing order line.
 
-  function addProduct(product: (typeof products)[number], from: Element) {
+  function addProduct(product: Product, from: Element) {
     showAdded(from)
 
-    setItems((current) => {
+    setLines((current) => {
       const existing = current.find((item) => item.id === product.id)
 
       return existing
@@ -194,7 +210,7 @@ export default function NewOrder({
 
     showAdded(event.currentTarget)
 
-    setItems((current) => [
+    setLines((current) => [
       ...current,
 
       {
@@ -259,7 +275,7 @@ export default function NewOrder({
   // Clear the current order and restore checkout defaults.
 
   function resetOrder() {
-    setItems([])
+    setLines([])
 
     setCustomAmount("")
 
@@ -283,13 +299,22 @@ export default function NewOrder({
             Select products, review the order, and collect cash.
           </p>
         </div>
-        <Button
-          variant="outlined"
-          startIcon={<RestartAltOutlined />}
-          onClick={resetOrder}
-        >
-          Reset order
-        </Button>
+        <div className="page-actions">
+          <Button
+            variant="outlined"
+            startIcon={<EditOutlined />}
+            onClick={onEditPrices}
+          >
+            Edit prices
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<RestartAltOutlined />}
+            onClick={resetOrder}
+          >
+            Reset order
+          </Button>
+        </div>
       </div>
 
       <section className="checkout-layout">
@@ -330,7 +355,7 @@ export default function NewOrder({
               const inOrder =
                 items.find((item) => item.id === product.id)?.quantity ?? 0
 
-              const ProductIcon = product.icon
+              const ProductIcon = productIcon(product.id)
 
               return (
                 <div
@@ -356,7 +381,7 @@ export default function NewOrder({
                       <strong className="f-semibold">{product.name}</strong>
                       <small className="f-regular">{product.description}</small>
                     </span>
-                    <b className="product-price">₱{product.price}</b>
+                    <b className="product-price">{formatPrice(product.price)}</b>
                   </button>
                   {inOrder > 0 && (
                     <span className="tile-stepper">
@@ -441,7 +466,7 @@ export default function NewOrder({
             </div>
             <button
               className="text-button f-semibold"
-              onClick={() => setItems([])}
+              onClick={() => setLines([])}
             >
               Clear all
             </button>
@@ -490,7 +515,7 @@ export default function NewOrder({
                           <button
                             aria-label={`Remove ${item.name}`}
                             onClick={() =>
-                              setItems((current) =>
+                              setLines((current) =>
                                 current.filter((entry) => entry.id !== item.id),
                               )
                             }
@@ -508,7 +533,7 @@ export default function NewOrder({
             {hasDelivery && (
               <div className="delivery-note f-regular">
                 <LocalShippingOutlined sx={{ fontSize: 16, flexShrink: 0 }} />
-                Delivery rate is ₱35 per gallon: ₱30 refill plus ₱5 delivery.
+                {deliveryNote(products)}
               </div>
             )}
 

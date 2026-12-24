@@ -35,7 +35,7 @@ import { useConfirm } from "../components/ConfirmProvider"
 
 import { useSettled } from "../motion/useMotion"
 
-import type { ExpenseCategory, ExpenseRecord } from "../types"
+import type { AppSettings, ExpenseCategory, ExpenseRecord } from "../types"
 
 type ExpenseForm = {
   categoryId: string
@@ -52,10 +52,12 @@ const currency = new Intl.NumberFormat("en-PH", {
   currency: "PHP",
 })
 
-const utilityCategories = [
-  { id: "water-bill", label: "Water bill", color: "#38bdf8" },
+// The two bills in the monthly comparison. The settings say which category each one is.
 
-  { id: "electricity-bill", label: "Electricity bill", color: "#f59e0b" },
+const utilities = [
+  { setting: "waterBillCategoryId", label: "Water bill", color: "#38bdf8" },
+
+  { setting: "electricityBillCategoryId", label: "Electricity bill", color: "#f59e0b" },
 ] as const
 
 // Return a local YYYY-MM-DD date for date inputs and same-day comparisons.
@@ -136,6 +138,10 @@ export default function Expenses({
 
   records,
 
+  settings,
+
+  onOpenSettings,
+
   onAddCategory,
 
   onAddExpense,
@@ -149,6 +155,10 @@ export default function Expenses({
   categories: ExpenseCategory[]
 
   records: ExpenseRecord[]
+
+  settings: AppSettings | null
+
+  onOpenSettings: () => void
 
   onAddCategory: (name: string) => Promise<void>
 
@@ -178,10 +188,16 @@ export default function Expenses({
 
   // Ask first, then delete a category; categories with records are refused.
   async function deleteCategory(category: ExpenseCategory) {
+    const inComparison = utilities.some(({ setting }) => settings?.[setting] === category.id)
+
     if (
       !(await confirm({
         title: "Delete this category?",
-        message: "Only categories with no expense records can be deleted.",
+        message: `${
+          inComparison
+            ? "The monthly bill comparison uses this category. If you delete it, choose another one in Prices & settings. "
+            : ""
+        }Only categories with no expense records can be deleted.`,
         details: [{ label: "Category", value: category.name }],
         confirmLabel: "Delete category",
         tone: "danger",
@@ -242,6 +258,19 @@ export default function Expenses({
     [categories],
   )
 
+  const utilityCategories = utilities.flatMap(({ setting, label, color }) => {
+    const id = settings?.[setting]
+
+    return id && categoryNames.has(id) ? [{ id, label, color }] : []
+  })
+
+  // Bills whose category was deleted.
+  const missingUtilities = utilities.filter(({ setting }) => {
+    const id = settings?.[setting]
+
+    return id && !categoryNames.has(id)
+  })
+
   const today = getTodayDate()
 
   const todayRecords = records.filter((record) => record.date === today)
@@ -277,6 +306,7 @@ export default function Expenses({
   }))
 
   const maxUtilityTotal = Math.max(
+    0,
     ...monthlyUtilityTotals.flatMap((month) =>
       month.totals.map((category) => category.amount),
     ),
@@ -481,7 +511,7 @@ export default function Expenses({
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
             {utilityCategories.map((category) => (
               <Box
-                key={category.id}
+                key={category.label}
                 sx={{ display: "flex", alignItems: "center", gap: 0.75 }}
               >
                 <Box
@@ -500,6 +530,20 @@ export default function Expenses({
             ))}
           </Box>
         </Box>
+        {missingUtilities.length > 0 && (
+          <Alert
+            severity="warning"
+            sx={{ mb: 2 }}
+            action={
+              <Button size="small" onClick={onOpenSettings}>
+                Choose
+              </Button>
+            }
+          >
+            {missingUtilities.map(({ label }) => label).join(" and ")}: the category used
+            before was deleted. Choose another one to compare it here.
+          </Alert>
+        )}
         {hasUtilityRecords ? (
           <Box sx={{ overflowX: "auto" }}>
             <Box
@@ -552,7 +596,7 @@ export default function Expenses({
 
                       return (
                         <Box
-                          key={category.id}
+                          key={category.label}
                           title={`${category.label}: ${currency.format(category.amount)}`}
                           aria-label={`${month.label} ${category.label}: ${currency.format(category.amount)}`}
                           sx={{
@@ -584,7 +628,7 @@ export default function Expenses({
                   <Box sx={{ width: "100%", textAlign: "center" }}>
                     {month.totals.map((category) => (
                       <Typography
-                        key={category.id}
+                        key={category.label}
                         sx={{
                           color: "text.secondary",
                           fontSize: 10,

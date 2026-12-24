@@ -33,9 +33,11 @@ import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider"
 export default function DataDialog({
   open,
   onClose,
+  onOpenSettings,
 }: {
   open: boolean
   onClose: () => void
+  onOpenSettings: () => void
 }) {
   const confirm = useConfirm()
 
@@ -127,6 +129,10 @@ export default function DataDialog({
           </ToggleButtonGroup>
         </div>
 
+        <Button variant="outlined" onClick={onOpenSettings}>
+          Prices & settings
+        </Button>
+
         <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
           Your sales are saved on this device only. Download a backup
           regularly, and use it to move your data to another device.
@@ -168,7 +174,7 @@ export default function DataDialog({
               !(await confirm({
                 title: "Replace all data?",
                 message:
-                  "Importing replaces all sales, expenses, and stock on this device with what is in the file.",
+                  "Importing replaces all sales, expenses, stock, prices and settings on this device with what is in the file. An older file also brings back its older prices.",
                 confirmLabel: "Import backup",
                 tone: "warning",
               }))
@@ -189,7 +195,7 @@ export default function DataDialog({
               await confirm({
                 title: "Load sample data?",
                 message:
-                  "Sample data replaces everything on this device. Download a backup first if you want to keep your records.",
+                  "Sample data replaces everything on this device, including your prices and settings. Download a backup first if you want to keep your records.",
                 confirmLabel: "Load sample data",
                 tone: "warning",
               })
@@ -209,7 +215,7 @@ export default function DataDialog({
               await confirm({
                 title: "Erase all data?",
                 message:
-                  "This erases all sales, expenses, and stock counts on this device. Download a backup first. It cannot be undone.",
+                  "This erases all sales, expenses, and stock counts on this device, and puts prices and settings back to how the app started. Download a backup first. It cannot be undone.",
                 confirmLabel: "Erase everything",
                 tone: "danger",
               })

@@ -4,6 +4,10 @@ import { Skeleton } from "@mui/material"
 
 import AppLayout from "./components/AppLayout"
 
+import SettingsDialog from "./components/SettingsDialog"
+
+import { loadProducts, loadSettings } from "./db/service"
+
 import Dashboard from "./pages/Dashboard"
 
 import {
@@ -42,12 +46,14 @@ import { getCustomerNames } from "./data/salesSummaries"
 import { useToday } from "./hooks/useToday"
 
 import type {
+  AppSettings,
   ExpenseCategory,
   ExpenseRecord,
   InventoryCategory,
   InventoryItem,
   OrderItem,
   Page,
+  Product,
   SalesRecord,
 } from "./types"
 
@@ -108,6 +114,16 @@ export default function App() {
 
   const [salesLoadAttempt, setSalesLoadAttempt] = useState(0)
 
+  const [products, setProducts] = useState<Product[] | null>(null)
+
+  const [productsError, setProductsError] = useState("")
+
+  const [productsLoadAttempt, setProductsLoadAttempt] = useState(0)
+
+  const [settings, setSettings] = useState<AppSettings | null>(null)
+
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
   const [inventoryCategories, setInventoryCategories] =
     useState<InventoryCategory[]>([])
 
@@ -156,6 +172,14 @@ export default function App() {
 
     return () => window.removeEventListener("hashchange", syncPageFromHash)
   }, [])
+
+  // Start every page at the top, not where the last one was scrolled to.
+
+  useEffect(() => {
+    // Keep the braces: scrollTo returns a promise in newer browsers, and React would
+    // take a returned value for a clean-up function.
+    window.scrollTo(0, 0)
+  }, [page])
 
   // Change the hash so navigation is shareable and browser history works.
 
@@ -212,6 +236,34 @@ export default function App() {
     return () => controller.abort()
   }, [page, dashboardLoadAttempt, dashboardRange, dashboardDate, today])
 
+  // Read the products and prices from this device whenever New Order is opened.
+
+  useEffect(() => {
+    if (page !== "New Order") return
+
+    let active = true
+
+    setProductsError("")
+
+    loadProducts()
+
+      .then((loaded) => {
+        if (active) setProducts(loaded)
+      })
+
+      .catch((error: unknown) => {
+        if (active) {
+          setProductsError(
+            error instanceof Error ? error.message : "Could not load the products.",
+          )
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [page, productsLoadAttempt])
+
   // Load the full saved transaction list when Sales History becomes active.
 
   useEffect(() => {
@@ -244,7 +296,7 @@ export default function App() {
     return () => controller.abort()
   }, [page, salesLoadAttempt])
 
-  // Refresh stock and categories from SQLite whenever Inventory is opened.
+  // Refresh stock and categories whenever Inventory is opened.
 
   useEffect(() => {
     if (page !== "Inventory") return
@@ -255,9 +307,11 @@ export default function App() {
 
     setInventoryError("")
 
-    getInventory(controller.signal)
+    Promise.all([getInventory(controller.signal), loadSettings()])
 
-      .then(({ categories, items }) => {
+      .then(([{ categories, items }, loadedSettings]) => {
+        setSettings(loadedSettings)
+
         setInventoryCategories(categories)
 
         setInventoryItems(items)
@@ -289,9 +343,11 @@ export default function App() {
 
     setExpensesError("")
 
-    getExpenses(controller.signal)
+    Promise.all([getExpenses(controller.signal), loadSettings()])
 
-      .then(({ categories, records }) => {
+      .then(([{ categories, records }, loadedSettings]) => {
+        setSettings(loadedSettings)
+
         setExpenseCategories(categories)
 
         setExpenseRecords(records)
@@ -319,9 +375,17 @@ export default function App() {
     customer: string,
     paid: boolean,
   ) {
-    const sale = await createSale({ items, customer, paid })
+    try {
+      const sale = await createSale({ items, customer, paid })
 
-    setSalesRecords((current) => [sale, ...current])
+      setSalesRecords((current) => [sale, ...current])
+    } catch (error) {
+      // The order may have been refused because a price changed in another tab. Show
+      // the current prices, so the cashier can check the new total.
+      setProducts(await loadProducts().catch(() => products))
+
+      throw error
+    }
   }
 
   // Persist a new inventory item before adding it to the current view.
@@ -428,7 +492,11 @@ export default function App() {
   }
 
   return (
-    <AppLayout page={page} onNavigate={navigateToPage}>
+    <AppLayout
+      page={page}
+      onNavigate={navigateToPage}
+      onOpenSettings={() => setSettingsOpen(true)}
+    >
       <Suspense
         fallback={
           <main className="page-content" role="status">
@@ -478,10 +546,30 @@ export default function App() {
             />
           ) : null
         ) : page === "New Order" ? (
-          <NewOrder
-            onCompleteOrder={completeOrder}
-            customerNames={getCustomerNames(salesRecords)}
-          />
+          productsError ? (
+            <main className="page-content">
+              <p role="alert">{productsError}</p>
+              <button
+                className="text-button f-semibold"
+                onClick={() => setProductsLoadAttempt((attempt) => attempt + 1)}
+              >
+                Try again
+              </button>
+            </main>
+          ) : products ? (
+            <NewOrder
+              products={products}
+              onCompleteOrder={completeOrder}
+              onEditPrices={() => setSettingsOpen(true)}
+              customerNames={getCustomerNames(salesRecords)}
+            />
+          ) : (
+            <main className="page-content" role="status">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
+            </main>
+          )
         ) : page === "Sales History" ? (
           isSalesLoading ? (
             <main className="page-content" role="status">
@@ -541,6 +629,7 @@ export default function App() {
             <Inventory
               items={inventoryItems}
               categories={inventoryCategories}
+              containerItemId={settings?.containerItemId ?? null}
               onAddItem={addInventoryItem}
               onAddCategory={addInventoryCategory}
               onUpdateQuantity={updateInventoryQuantity}
@@ -568,6 +657,8 @@ export default function App() {
           <Expenses
             categories={expenseCategories}
             records={expenseRecords}
+            settings={settings}
+            onOpenSettings={() => setSettingsOpen(true)}
             onAddCategory={addExpenseCategory}
             onAddExpense={addExpense}
             onDeleteCategory={removeExpenseCategory}
@@ -577,6 +668,15 @@ export default function App() {
         )}
         </div>
       </Suspense>
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={(saved) => {
+          setProducts(saved.products)
+
+          setSettings(saved.settings)
+        }}
+      />
     </AppLayout>
   )
 }

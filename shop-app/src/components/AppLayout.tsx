@@ -28,7 +28,7 @@ import { useOnChange } from "../motion/useMotion"
 import { useConfirm } from "./ConfirmProvider"
 import DataDialog from "./DataDialog"
 import ThemeToggle from "./ThemeToggle"
-import { backupNow } from "./backupActions"
+import { backupNow, describeBackupTime } from "./backupActions"
 import { useBackupDue } from "./useBackupDue"
 
 const navItems = [
@@ -48,9 +48,11 @@ const navItems = [
 function TopNav({
   page,
   onNavigate,
+  onOpenSettings,
 }: {
   page: Page
   onNavigate: (page: Page) => void
+  onOpenSettings: () => void
 }) {
   const [dataOpen, setDataOpen] = useState(false)
 
@@ -133,14 +135,22 @@ function TopNav({
           <span>Backup</span>
         </button>
       </div>
-      <DataDialog open={dataOpen} onClose={() => setDataOpen(false)} />
+      <DataDialog
+        open={dataOpen}
+        onClose={() => setDataOpen(false)}
+        onOpenSettings={() => {
+          setDataOpen(false)
+
+          onOpenSettings()
+        }}
+      />
     </header>
   )
 }
 
 // Remind the cashier to back up at closing time, or later if that was missed.
 function BackupBanner() {
-  const { reminder } = useBackupDue()
+  const { reminder, changesSince } = useBackupDue()
 
   const [error, setError] = useState("")
 
@@ -151,7 +161,7 @@ function BackupBanner() {
       <span>
         {reminder === "closing"
           ? "It's closing time. Back up today's sales so they are safe if this device is lost or cleared."
-          : "Your latest records are not backed up yet. Back up now so they are safe if this device is lost or cleared."}
+          : `Records since ${describeBackupTime(changesSince)} are not backed up. Back up now so they are safe if this device is lost or cleared.`}
       </span>
       <button
         className="primary"
@@ -264,17 +274,21 @@ export default function AppLayout({
 
   onNavigate,
 
+  onOpenSettings,
+
   children,
 }: {
   page: Page
 
   onNavigate: (page: Page) => void
 
+  onOpenSettings: () => void
+
   children: ReactNode
 }) {
   return (
     <div className="app-shell">
-      <TopNav page={page} onNavigate={onNavigate} />
+      <TopNav page={page} onNavigate={onNavigate} onOpenSettings={onOpenSettings} />
       <div className="workspace">
         <BackupBanner />
         <StartBanner />
