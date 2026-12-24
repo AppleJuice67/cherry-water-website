@@ -1,9 +1,13 @@
 // Run a theme change with a wavy "water rising" reveal (View Transitions API).
 // Falls back to an instant change when the browser or the person prefers no motion.
+//
+// Only the old page becomes a picture, and the water wipes it away. The new page stays
+// the real one underneath: a page that is a picture ignores every tap.
 
 let running = false
 
-// Build the shape of the water: a wavy line climbing from below the screen to above it.
+// The part of the old page that is still dry: everything above a wavy line that climbs
+// from below the screen to above it.
 function waveFrames(): string[] {
   const steps = 48
 
@@ -30,7 +34,7 @@ function waveFrames(): string[] {
       edge.push(`${x.toFixed(2)}% ${y.toFixed(2)}%`)
     }
 
-    frames.push(`polygon(${edge.join(", ")}, 100% 100%, 0% 100%)`)
+    frames.push(`polygon(${edge.join(", ")}, 100% 0%, 0% 0%)`)
   }
 
   return frames
@@ -40,7 +44,10 @@ export async function withWave(update: () => void): Promise<void> {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
   const start = (document as Document & {
-    startViewTransition?: (callback: () => void) => { ready: Promise<void> }
+    startViewTransition?: (callback: () => void) => {
+      ready: Promise<void>
+      finished: Promise<void>
+    }
   }).startViewTransition
 
   if (running) return
@@ -53,24 +60,38 @@ export async function withWave(update: () => void): Promise<void> {
 
   running = true
 
+  const root = document.documentElement
+
+  let wave: Animation | undefined
+
   try {
-    const transition = start.call(document, update)
+    const transition = start.call(document, () => {
+      root.style.setProperty("view-transition-name", "none")
+
+      update()
+    })
 
     await transition.ready
 
-    document.documentElement.animate(
+    wave = root.animate(
       { clipPath: waveFrames() },
       {
         duration: 1100,
         easing: "cubic-bezier(.45,.05,.35,1)",
-        pseudoElement: "::view-transition-new(root)",
+        // Keep the old page hidden until the browser has removed it.
+        fill: "forwards",
+        pseudoElement: "::view-transition-old(root)",
       },
     )
 
-    await new Promise((resolve) => window.setTimeout(resolve, 1100))
+    await transition.finished
   } catch {
     // The theme was already applied; nothing else to do.
   } finally {
+    wave?.cancel()
+
+    root.style.removeProperty("view-transition-name")
+
     running = false
   }
 }
