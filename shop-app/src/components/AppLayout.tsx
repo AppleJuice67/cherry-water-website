@@ -79,6 +79,8 @@ function TopNav({
     )
   })
 
+  const today = new Date()
+
   const currentDate = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
 
@@ -87,7 +89,16 @@ function TopNav({
     day: "numeric",
 
     year: "numeric",
-  }).format(new Date())
+  }).format(today)
+
+  // Shown instead where the full date would push the menu off the screen.
+  const shortDate = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+
+    month: "short",
+
+    day: "numeric",
+  }).format(today)
 
   return (
     <header className="topnav">
@@ -125,7 +136,8 @@ function TopNav({
 
       <div className="topnav-end">
         <ThemeToggle />
-        <span className="date">{currentDate}</span>
+        <span className="date date-full">{currentDate}</span>
+        <span className="date date-short">{shortDate}</span>
         <button
           className={`backup-button ${due ? "due" : ""}`}
           onClick={() => setDataOpen(true)}

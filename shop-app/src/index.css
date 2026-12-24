@@ -128,7 +128,7 @@ button { cursor: pointer; }
 
 .app-shell { display: flex; min-height: 100dvh; flex-direction: column; background: var(--bg); }
 .topnav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 24px; height: 68px; padding: 0 28px; border-bottom: 1px solid var(--line); background: var(--topbar); }
-.brand { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; color: var(--ink); font-family: var(--font-num); font-size: 18px; font-weight: 700; }
+.brand { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; color: var(--ink); font-family: var(--font-num); font-size: 18px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
 .brand-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: var(--radius-ctl); background: var(--inverse-bg); color: var(--inverse-text); }
 .topnav-links { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .nav-pill { display: flex; align-items: center; gap: 8px; height: var(--tap); padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
@@ -137,7 +137,31 @@ button { cursor: pointer; }
 /* The highlight sits behind every label, so it can glide from page to page. */
 .topnav-links { isolation: isolate; }
 .nav-pill.active::after { position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: var(--inverse-bg); transform-origin: left; content: ""; }
-.topnav-end { display: flex; align-items: center; gap: 14px; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.topnav-end { display: flex; align-items: center; gap: 14px; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+.topnav .date-short { display: none; }
+
+/* Keep all five menu buttons on the screen. Each step makes just enough room for the
+   longest date, the widest button in bold, and a desktop scrollbar. */
+@media (max-width: 1349px) { .topnav .date-full { display: none; }.topnav .date-short { display: inline; } }
+@media (max-width: 1239px) { .topnav { gap: 16px; }.topnav-end { gap: 12px; }.nav-pill { padding: 0 12px; } }
+@media (max-width: 1169px) { .topnav .date-short { display: none; } }
+@media (max-width: 1079px) { .brand-name { display: none; } }
+/* Upright tablets and phones: the menu gets its own row. Scrolling down hides the row
+   above it, so the menu stays in reach and takes no more room than before. */
+@media (max-width: 959px) {
+  .topnav { top: -54px; flex-wrap: wrap; gap: 0 16px; height: auto; padding: 0 20px; }
+  .brand, .topnav-end { height: 60px; }.brand-name { display: inline; }
+  .topnav-links { flex: 1 0 100%; padding-bottom: 8px; order: 1; }
+  .nav-pill { flex: 1 1 auto; justify-content: center; }
+}
+@media (max-width: 679px) {
+  .topnav { padding: 0 8px; }.brand { padding-left: 8px; }.topnav-end { padding-right: 8px; }
+  .topnav-links { gap: 2px; }
+  .nav-pill { height: 52px; flex-direction: column; justify-content: center; gap: 3px; padding: 0 2px; border-radius: var(--radius-ctl); font-size: 12px; line-height: 1.2; }
+  .nav-pill.active::after { border-radius: var(--radius-ctl); }
+}
+@media (max-width: 479px) { .brand-name { display: none; } }
+@media (max-width: 359px) { .nav-pill { font-size: 11px; } }
 
 .workspace { min-width: 0; flex: 1; }
 .checkout-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 24px; }
@@ -165,7 +189,7 @@ button { cursor: pointer; }
 .complete-button { display: flex; height: 60px; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--accent); border-radius: var(--radius-ctl); background: var(--accent); color: var(--accent-text); font-size: 16px; font-weight: 700; }.complete-button:disabled { cursor: not-allowed; opacity: .45; }
 .form-error { margin: 0; color: var(--danger-text); text-align: center; font-size: 13px; }
 .payment .cash-label { gap: 6px; }
-@media (max-width: 860px) { .checkout-layout { grid-template-columns: minmax(0, 1fr); }.order-card { position: relative; top: auto; max-height: none; }.topnav .date { display: none; } }
+@media (max-width: 860px) { .checkout-layout { grid-template-columns: minmax(0, 1fr); }.order-card { position: relative; top: auto; max-height: none; } }
 @media (max-width: 1180px) {
   .metric-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
@@ -173,7 +197,6 @@ button { cursor: pointer; }
   .order-card { width: 100%; }.catalog { max-width: none; }
 }
 @media (max-width: 760px) {
-  .topnav { gap: 12px; padding: 0 16px; }.brand-name { display: none; }.nav-pill { padding: 0 12px; }.topnav .date { display: none; }
   .page-content { padding: 20px 16px; }.page-heading { align-items: flex-start; gap: 16px; flex-wrap: wrap; }.page-heading h1 { font-size: 24px; }.page-heading p { max-width: 260px; line-height: 1.5; }.page-actions { flex-direction: row; flex-wrap: wrap; }.page-actions .MuiButton-root { padding-inline: 12px; white-space: nowrap; }
   .metric-grid, .dashboard-side, .product-grid { grid-template-columns: minmax(0, 1fr); }
   .chart-card { overflow-x: auto; }.chart { min-width: 570px; }
