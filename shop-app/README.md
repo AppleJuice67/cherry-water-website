@@ -51,9 +51,11 @@ Run these inside the `shop-app` folder.
 
 Open the deployed site (it must be `https`), then:
 
-- **Android (Chrome):** menu (⋮) → **Install app**, or use the **Install app** button in the top bar.
-- **iPhone / iPad (Safari):** Share button → **Add to Home Screen**.
+- **Android (Chrome):** menu (⋮) → **Install app**, or tap **Install app** in the message at the top or in the **Backup** window.
+- **iPhone / iPad (Safari):** Share button → **Add to Home Screen**. The app there starts empty: save a backup first, then tap **Bring in my records** in the installed app.
 - **PC (Chrome or Edge):** click the install icon in the address bar.
+
+On Android and PC the installed app has the same records as the browser it was installed from. Links opened inside Messenger or Facebook must be opened in Chrome or Safari first.
 
 The installed app opens full screen with no browser bar.
 

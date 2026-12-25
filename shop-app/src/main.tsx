@@ -12,8 +12,11 @@ import "@fontsource/space-grotesk/700.css"
 import App from "./App"
 import { ConfirmProvider } from "./components/ConfirmProvider"
 import "./index.css"
+import { listenForInstall } from "./install"
 import { startTapRipples } from "./motion/motion"
 import { ThemeModeProvider } from "./theme/ThemeModeProvider"
+
+listenForInstall()
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

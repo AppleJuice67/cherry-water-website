@@ -25,8 +25,11 @@ import type { Page } from "../types"
 import { glideHighlight } from "../motion/motion"
 import { useOnChange } from "../motion/useMotion"
 
+import { askToInstall, isInstalledApp, useInstallKind } from "../install"
+import BringRecordsButton from "./BringRecordsButton"
 import { useConfirm } from "./ConfirmProvider"
 import DataDialog from "./DataDialog"
+import InstallGuide from "./InstallGuide"
 import ThemeToggle from "./ThemeToggle"
 import { backupNow, describeBackupTime } from "./backupActions"
 import { useBackupDue } from "./useBackupDue"
@@ -195,6 +198,83 @@ function BackupBanner() {
   )
 }
 
+// Offer to install the app until the person installs it or says not now.
+
+function InstallBanner({ onDismiss }: { onDismiss: () => void }) {
+  const kind = useInstallKind()
+
+  const [guideOpen, setGuideOpen] = useState(false)
+
+  if (kind === "installed") {
+    return (
+      <div className="start-banner install-banner" role="status">
+        <span>
+          Installed. Open Cherry Water from your home screen or desktop. Your records are
+          there too.
+        </span>
+        <button onClick={onDismiss}>OK</button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="start-banner install-banner" role="status">
+      <span>
+        Install Cherry Water on this device. It opens like any other app and works without
+        internet.
+      </span>
+      <button
+        className="primary"
+        onClick={() => {
+          if (kind === "prompt") void askToInstall()
+          else setGuideOpen(true)
+        }}
+      >
+        Install app
+      </button>
+      <button onClick={onDismiss}>Not now</button>
+      <InstallGuide kind={kind} open={guideOpen} onClose={() => setGuideOpen(false)} />
+    </div>
+  )
+}
+
+// Show at most one of the two welcome messages, so a new person has one thing to decide.
+
+function WelcomeBanners() {
+  const kind = useInstallKind()
+
+  const { reminder } = useBackupDue()
+
+  const [dismissed, setDismissed] = useState(() => {
+    // The installed app itself has nothing to install.
+    if (isInstalledApp()) return true
+
+    try {
+      return localStorage.getItem("cw-install-dismissed") === "1"
+    } catch {
+      return false
+    }
+  })
+
+  const canInstall = kind !== "none" && kind !== "menu"
+
+  if (dismissed || !canInstall || reminder) return <StartBanner />
+
+  return (
+    <InstallBanner
+      onDismiss={() => {
+        try {
+          localStorage.setItem("cw-install-dismissed", "1")
+        } catch {
+          // Ignore blocked storage.
+        }
+
+        setDismissed(true)
+      }}
+    />
+  )
+}
+
 // Offer sample data on a brand-new, empty copy of the app.
 
 function StartBanner() {
@@ -249,7 +329,14 @@ function StartBanner() {
 
   return (
     <div className="start-banner" role="status">
-      <span>New here? Load sample data to explore, or start recording sales.</span>
+      {isInstalledApp() ? (
+        <>
+          <span>Already have records? Bring them in from your backup file.</span>
+          <BringRecordsButton onError={setError} />
+        </>
+      ) : (
+        <span>New here? Load sample data to explore, or start recording sales.</span>
+      )}
       <button onClick={() => void loadSample()}>Load sample data</button>
       <button
         onClick={() => {
@@ -293,7 +380,7 @@ export default function AppLayout({
       <TopNav page={page} onNavigate={onNavigate} onOpenSettings={onOpenSettings} />
       <div className="workspace">
         <BackupBanner />
-        <StartBanner />
+        <WelcomeBanners />
         {children}
       </div>
     </div>

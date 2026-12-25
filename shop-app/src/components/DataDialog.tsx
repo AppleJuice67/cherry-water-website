@@ -13,6 +13,7 @@ import {
 
 import { useConfirm } from "./ConfirmProvider"
 import GlidingToggleGroup from "./GlidingToggleGroup"
+import InstallGuide from "./InstallGuide"
 
 import {
   importBackup,
@@ -26,6 +27,7 @@ import {
   shareBackupFile,
 } from "./backupActions"
 import { useBackupDue } from "./useBackupDue"
+import { askToInstall, useInstallKind } from "../install"
 import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider"
 
 // Back up, restore, demo, and reset the data stored on this device.
@@ -46,6 +48,10 @@ export default function DataDialog({
   const { lastBackupAt } = useBackupDue()
 
   const fileInput = useRef<HTMLInputElement>(null)
+
+  const installKind = useInstallKind()
+
+  const [guideOpen, setGuideOpen] = useState(false)
 
   const [message, setMessage] = useState<{
     kind: "success" | "error"
@@ -132,6 +138,23 @@ export default function DataDialog({
         <Button variant="outlined" onClick={onOpenSettings}>
           Prices & settings
         </Button>
+
+        {installKind !== "installed" && installKind !== "none" && (
+          <Button
+            variant="outlined"
+            onClick={() => {
+              if (installKind === "prompt") void askToInstall()
+              else setGuideOpen(true)
+            }}
+          >
+            Install app
+          </Button>
+        )}
+        <InstallGuide
+          kind={installKind}
+          open={guideOpen}
+          onClose={() => setGuideOpen(false)}
+        />
 
         <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
           Your sales are saved on this device only. Download a backup
