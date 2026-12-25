@@ -8,11 +8,11 @@ import {
   DialogContent,
   DialogTitle,
   ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from "@mui/material"
 
 import { useConfirm } from "./ConfirmProvider"
+import GlidingToggleGroup from "./GlidingToggleGroup"
 
 import {
   importBackup,
@@ -107,7 +107,7 @@ export default function DataDialog({
           <Typography sx={{ mb: 1, fontSize: 14, fontWeight: 600 }}>
             Appearance
           </Typography>
-          <ToggleButtonGroup
+          <GlidingToggleGroup
             exclusive
             fullWidth
             value={mode}
@@ -126,7 +126,7 @@ export default function DataDialog({
             <ToggleButton value="auto" aria-label="Auto">
               Auto
             </ToggleButton>
-          </ToggleButtonGroup>
+          </GlidingToggleGroup>
         </div>
 
         <Button variant="outlined" onClick={onOpenSettings}>
@@ -216,8 +216,9 @@ export default function DataDialog({
                 title: "Erase all data?",
                 message:
                   "This erases all sales, expenses, and stock counts on this device, and puts prices and settings back to how the app started. Download a backup first. It cannot be undone.",
-                confirmLabel: "Erase everything",
+                confirmLabel: "Hold to erase",
                 tone: "danger",
+                hold: true,
               })
             ) {
               void run(resetAllData, "All data erased.")

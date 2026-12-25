@@ -94,6 +94,8 @@ export default function App() {
 
   const [page, setPage] = useState<Page>(getPageFromHash)
 
+  // Null until the dashboard is first loaded. Choosing another period keeps the old numbers
+  // on the screen until the new ones are ready.
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
 
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>("today")
@@ -101,8 +103,6 @@ export default function App() {
   const [dashboardDate, setDashboardDate] = useState(today)
 
   const [dashboardError, setDashboardError] = useState("")
-
-  const [isDashboardLoading, setIsDashboardLoading] = useState(true)
 
   const [dashboardLoadAttempt, setDashboardLoadAttempt] = useState(0)
 
@@ -204,11 +204,14 @@ export default function App() {
   // Load dashboard summaries again whenever the selected period, the date, or the day changes.
 
   useEffect(() => {
-    if (page !== "Dashboard") return
+    if (page !== "Dashboard") {
+      // Sales may be added on other pages, so start from fresh numbers next time.
+      setDashboardData(null)
+
+      return
+    }
 
     const controller = new AbortController()
-
-    setIsDashboardLoading(true)
 
     setDashboardError("")
 
@@ -227,10 +230,6 @@ export default function App() {
             ? error.message
             : "Could not load dashboard data.",
         )
-      })
-
-      .finally(() => {
-        if (!controller.signal.aborted) setIsDashboardLoading(false)
       })
 
     return () => controller.abort()
@@ -508,21 +507,13 @@ export default function App() {
       >
         <div key={page} className="page-enter">
         {page === "Dashboard" ? (
-          isDashboardLoading ? (
-            <main className="page-content" role="status">
-              {Array.from({ length: 5 }, (_, index) => (
-                <Skeleton key={index} variant="rounded" height={48} />
-              ))}
-            </main>
-          ) : dashboardError ? (
+          dashboardError ? (
             <main className="page-content">
               <p role="alert">{dashboardError}</p>
               <button
                 className="text-button f-semibold"
                 onClick={() => {
                   setDashboardError("")
-
-                  setIsDashboardLoading(true)
 
                   setDashboardLoadAttempt((attempt) => attempt + 1)
                 }}
@@ -544,7 +535,13 @@ export default function App() {
               expenses={dashboardData.expenses}
               expenseTotal={dashboardData.expenseTotal}
             />
-          ) : null
+          ) : (
+            <main className="page-content" role="status">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} />
+              ))}
+            </main>
+          )
         ) : page === "New Order" ? (
           productsError ? (
             <main className="page-content">

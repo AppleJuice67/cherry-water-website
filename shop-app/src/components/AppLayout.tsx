@@ -22,7 +22,7 @@ import {
 
 import type { Page } from "../types"
 
-import { EASE_OUT, prefersReducedMotion } from "../motion/motion"
+import { glideHighlight } from "../motion/motion"
 import { useOnChange } from "../motion/useMotion"
 
 import { useConfirm } from "./ConfirmProvider"
@@ -66,17 +66,7 @@ function TopNav({
       linksRef.current?.querySelector<HTMLElement>(`[data-page="${label}"]`),
     )
 
-    if (!from || !to?.animate || prefersReducedMotion()) return
-
-    to.animate(
-      {
-        transform: [
-          `translateX(${from.offsetLeft - to.offsetLeft}px) scaleX(${from.offsetWidth / to.offsetWidth})`,
-          "none",
-        ],
-      },
-      { duration: 340, easing: EASE_OUT, pseudoElement: "::after" },
-    )
+    glideHighlight(from, to)
   })
 
   const today = new Date()

@@ -21,6 +21,8 @@ import DeleteOutline from "@mui/icons-material/DeleteOutlined"
 
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined"
 
+import HoldButton from "./HoldButton"
+
 export type ConfirmOptions = {
   title: string
 
@@ -36,6 +38,9 @@ export type ConfirmOptions = {
 
   // danger: delete/void (red). success: good action (green). warning: replaces data (amber).
   tone?: "danger" | "success" | "warning"
+
+  // The red button has to be held down. For records that cannot be brought back.
+  hold?: boolean
 }
 
 type Confirm = (options: ConfirmOptions) => Promise<boolean>
@@ -65,6 +70,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const [options, setOptions] = useState<ConfirmOptions | null>(null)
 
+  // The red button was tapped, not held.
+  const [showHoldHint, setShowHoldHint] = useState(false)
+
   const resolver = useRef<((answer: boolean) => void) | null>(null)
 
   const confirm = useCallback<Confirm>((next) => {
@@ -75,6 +83,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       resolver.current = resolve
 
       setOptions(next)
+
+      setShowHoldHint(false)
 
       setOpen(true)
     })
@@ -155,20 +165,37 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               ))}
             </dl>
           )}
+          {options?.hold && (
+            <Typography
+              role="status"
+              sx={{ minHeight: 21, fontSize: 14, fontWeight: 600, color: "var(--danger-text)" }}
+            >
+              {showHoldHint && "Keep holding the red button until it is full."}
+            </Typography>
+          )}
         </DialogContent>
 
         <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
           <Button variant="outlined" autoFocus onClick={() => answer(false)} sx={{ flex: 1 }}>
             {options?.cancelLabel ?? "Cancel"}
           </Button>
-          <Button
-            variant="contained"
-            color={confirmColor}
-            onClick={() => answer(true)}
-            sx={{ flex: 1 }}
-          >
-            {options?.confirmLabel ?? "Confirm"}
-          </Button>
+          {options?.hold ? (
+            <HoldButton
+              onConfirm={() => answer(true)}
+              onTooShort={() => setShowHoldHint(true)}
+            >
+              {options.confirmLabel}
+            </HoldButton>
+          ) : (
+            <Button
+              variant="contained"
+              color={confirmColor}
+              onClick={() => answer(true)}
+              sx={{ flex: 1 }}
+            >
+              {options?.confirmLabel ?? "Confirm"}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </ConfirmContext.Provider>

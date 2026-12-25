@@ -73,6 +73,25 @@ export function startTapRipples(): void {
   )
 }
 
+// Glide the highlight from the last button to the new one. The highlight is the new
+// button's ::after, so it only has to start where the old one was.
+export function glideHighlight(
+  from: HTMLElement | null | undefined,
+  to: HTMLElement | null | undefined,
+): void {
+  if (!from || !to?.animate || prefersReducedMotion()) return
+
+  to.animate(
+    {
+      transform: [
+        `translateX(${from.offsetLeft - to.offsetLeft}px) scaleX(${from.offsetWidth / to.offsetWidth})`,
+        "none",
+      ],
+    },
+    { duration: 340, easing: EASE_OUT, pseudoElement: "::after" },
+  )
+}
+
 const MAX_DROPS = 4
 
 let dropsInAir = 0

@@ -149,9 +149,10 @@ export default function SalesHistory({
           { label: "Customer", value: record.customer },
           { label: "Amount", value: currency.format(record.amount) },
         ],
-        confirmLabel: unpaid ? "Void order" : "Void sale",
+        confirmLabel: "Hold to void",
         cancelLabel: "Keep it",
         tone: "danger",
+        hold: true,
       }))
     )
       return
@@ -177,8 +178,9 @@ export default function SalesHistory({
           { label: "Customer", value: record.customer },
           { label: "Amount", value: currency.format(record.amount) },
         ],
-        confirmLabel: "Delete",
+        confirmLabel: "Hold to delete",
         tone: "danger",
+        hold: true,
       }))
     )
       return

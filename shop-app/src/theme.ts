@@ -89,15 +89,30 @@ export function buildTheme(mode: "light" | "dark") {
             fontSize: 13,
             textTransform: "none",
             color: "var(--muted)",
-            "&.Mui-selected": {
-              backgroundColor: "var(--inverse-bg)",
+            transition: "color 0.2s ease",
+            // The highlight sits behind every label, so it can glide between buttons.
+            "&.Mui-selected, &.Mui-selected:hover": {
+              backgroundColor: "transparent",
               color: "var(--inverse-text)",
             },
-            "&.Mui-selected:hover": {
+            "&.Mui-selected::after": {
+              position: "absolute",
+              inset: -1,
+              zIndex: -1,
+              borderRadius: "inherit",
+              backgroundColor: "var(--inverse-bg)",
+              transformOrigin: "left",
+              content: '""',
+            },
+            "&.Mui-selected:hover::after": {
               backgroundColor: dark ? "#0ea5b7" : "#1a2240",
             },
           },
         },
+      },
+
+      MuiToggleButtonGroup: {
+        styleOverrides: { root: { isolation: "isolate", overflow: "hidden" } },
       },
 
       MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },

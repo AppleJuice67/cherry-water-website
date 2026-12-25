@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react"
 
-import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material"
+import { Button, ToggleButton } from "@mui/material"
+
+import GlidingToggleGroup from "../components/GlidingToggleGroup"
 
 import AddShoppingCartOutlined from "@mui/icons-material/AddShoppingCartOutlined"
 
@@ -269,7 +271,7 @@ export default function Dashboard({
           </p>
         </div>
         <div className="page-actions">
-          <ToggleButtonGroup
+          <GlidingToggleGroup
             exclusive
             size="small"
             value={dateRange === "date" ? null : dateRange}
@@ -287,7 +289,7 @@ export default function Dashboard({
             <ToggleButton value="today">Today</ToggleButton>
             <ToggleButton value="7days">7 days</ToggleButton>
             <ToggleButton value="all">All time</ToggleButton>
-          </ToggleButtonGroup>
+          </GlidingToggleGroup>
           <Suspense
             fallback={
               <Button

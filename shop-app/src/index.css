@@ -241,6 +241,10 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 /* Wave: a picture of the old theme is wiped away during a theme change. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+/* The switch stays above the water, so its knob is seen moving. */
+.theme-switch { view-transition-name: theme-switch; }
+::view-transition-group(theme-switch), ::view-transition-new(theme-switch) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(theme-switch) { display: none; }
 
 /* Theme switch */
 .theme-switch { display: grid; place-items: center; width: 80px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -249,8 +253,12 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 .theme-switch:hover .track { transform: scale(1.06); }
 .theme-switch:active .track { transform: scale(.96); }
 .theme-switch:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; border-radius: 99px; }
-.theme-switch .knob { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fcd34d; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform .6s cubic-bezier(.4,1.5,.5,1), background .5s ease; }
-[data-theme="dark"] .theme-switch .knob { transform: translateX(32px); background: #e8ecf4; }
+/* The front edge of the knob moves first and the back edge catches up, so it stretches
+   on the way, gets squashed as it arrives, and settles into a circle. */
+.theme-switch .knob { --front: .26s cubic-bezier(.3,0,.2,1); --back: .5s cubic-bezier(.4,1.5,.5,1) .1s; position: absolute; top: 4px; right: 36px; left: 4px; display: grid; place-items: center; height: 28px; border-radius: 99px; background: #fcd34d; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: left var(--front), right var(--back), background .5s ease; }
+[data-theme="dark"] .theme-switch .knob { right: 4px; left: 36px; background: #e8ecf4; transition: right var(--front), left var(--back), background .5s ease; }
+.theme-switch:active .knob { --front: .14s ease-out; --back: .14s ease-out; right: 28px; }
+[data-theme="dark"] .theme-switch:active .knob { right: 4px; left: 28px; }
 .theme-switch .knob svg { position: absolute; width: 18px; height: 18px; transition: opacity .35s ease, transform .6s ease; }
 .theme-switch .sun { color: #b45309; opacity: 1; }
 .theme-switch .moon { color: #475569; opacity: 0; transform: rotate(-90deg) scale(.4); }
@@ -309,6 +317,13 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 .MuiIconButton-root:active { transform: scale(0.88); }
 .MuiButton-root.MuiButton-root { transition: transform 0.12s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease; }
 
+/* A red button that must be held. It fills up, and empties when it is let go. */
+.hold-button { --hold-fill: #6b1010; overflow: hidden; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+[data-theme="dark"] .hold-button { --hold-fill: #ef4444; }
+.hold-button::before { position: absolute; inset: 0; background: var(--hold-fill); transform: scaleX(0); transform-origin: left; transition: transform 0.2s ease-out; content: ""; }
+.hold-button.holding::before { transform: none; transition: transform var(--hold) linear; }
+.hold-button > span { position: relative; }
+
 /* Prices & settings window */
 .settings-form { display: flex; min-height: 0; flex-direction: column; }
 .price-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -350,6 +365,7 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
 .row-new { animation: row-new 1.4s ease-out; }
 .bar-column b {
   transform-origin: bottom;
+  transition: height 0.3s ease-out;
   animation: grow 0.4s ease-out both;
   animation-delay: calc(var(--i, 0) * 40ms);
 }
@@ -413,4 +429,6 @@ h1, h2, .metric-card > strong, .total strong, .change strong, .product-price, .o
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* How full it is tells how long to hold, so this one keeps its time. */
+  .hold-button.holding::before { transition-duration: var(--hold) !important; }
 }
